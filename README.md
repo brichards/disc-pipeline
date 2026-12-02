@@ -1,14 +1,14 @@
 # disc-pipeline
 
-A set of macOS scripts that converts your DVDs and Blu-ray discs into a digital media library, for example Plex or Jellyfin.
+A set of macOS scripts that converts your DVDs and Blu-ray discs into a digital media library, ready for any private streaming tool (e.g. Plex, Jellyfin, et al).
 
-Insert a disc, and the pipeline rips, identifies, names, transcodes and transfers the finished files. It keeps the main feature and the extras of the disc. The audio and subtitle tracks follow your MakeMKV preferences (Preferences → Advanced).
+Insert a disc, and the pipeline rips, identifies, names, transcodes and transfers the finished files. It keeps the main feature and the extras of the disc. The audio and subtitle tracks follow your MakeMKV preferences (MakeMKV → Preferences → Advanced).
 
 The pipeline ejects each disc after its rip, so you can insert the next disc while the earlier discs continue through the other stages. When you are ready, a manual cleanup step deletes the local files of each shipped disc, after a new check of each stage.
 
 ## How it works
 
-A disc moves through the stages below. Each stage does one job, records its progress in the `manifest.json` of the disc, and exits. `disc-run` reads each manifest and starts the next stage for each disc. The progress is on disk, not in memory, so an interrupted pipeline continues where it stopped.
+A disc moves through the stages below. Each stage does one job, records its progress in a `manifest.json` alongside the disc contents, and exits. `disc-run` reads each manifest and starts the next stage for each disc. All progress is tracked on disk, not in memory, so an interrupted pipeline continues where it stopped.
 
 | Stage | Description |
 | --- | --- |
@@ -19,7 +19,7 @@ A disc moves through the stages below. Each stage does one job, records its prog
 | [`disc-identify`](#disc-identify) | Makes contact sheets and metadata for each file, then asks an LLM for a plan to rename or reject each file. |
 | [`disc-apply`](#disc-apply) | Renames or rejects each file as the plan says. If a file is uncertain, the disc waits for your review. |
 | [`disc-transcode`](#disc-transcode) | Encodes the kept files. |
-| [`disc-ship`](#disc-ship) | Copies the finished files to your media library, and compares checksums. |
+| [`disc-ship`](#disc-ship) | Copies the finished files to your media library, and compares checksums to validate successful transfer. |
 | [`disc-status`](#disc-status) | Shows the stage of each disc, and which discs need you. |
 | [`disc-cleanup`](#disc-cleanup) | Offers the local files of a shipped disc for deletion, after a new check of each stage. You start it, and you approve each deletion. |
 
@@ -47,7 +47,7 @@ A disc moves through the stages below. Each stage does one job, records its prog
 Media files follow [Plex's naming rules](https://support.plex.tv/articles/naming-and-organizing-your-movie-media-files/). [Jellyfin](https://jellyfin.org/docs/general/server/media/movies) also recognizes them.
 
 - Features: `Title (Year).mkv`
-- Editions: `Title (Year) {edition-Name}.mkv`. Jellyfin's docs list `-`, `.`, `_` or `[ ]` as version separators, not this tag. A Jellyfin library can need a different name for an edition.
+- Editions: `Title (Year) {edition-Name}.mkv`. Jellyfin's docs list `-`, `.`, `_` or `[ ]` as version separators and may need a different filename for an edition.
 - Folders: `Title (Year)/`, only when more than one file ships (extras or a second edition). A lone feature ships as a bare file.
 - Extras: `Descriptive Name-<type>.mkv` in the movie folder. The type is one of `behindthescenes`, `deleted`, `featurette`, `interview`, `scene`, `short`, `trailer` or `other` ([Plex](https://support.plex.tv/articles/local-files-for-trailers-and-extras/), [Jellyfin](https://jellyfin.org/docs/general/server/media/movies#file-suffix)).
 
@@ -72,8 +72,6 @@ macOS, Python 3.9 or later (standard library only), and these tools:
 | rsync (part of macOS) | Copies files to the media library, and compares checksums. | `disc-ship`, `disc-cleanup` |
 
 MakeMKV must be in `/Applications/MakeMKV.app`. A Blu-ray needs a key. The beta key is free on the [MakeMKV forum](https://forum.makemkv.com/forum/viewtopic.php?t=1053), but it expires from time to time.
-
-The two transcoder scripts come from two projects by the same author. The author no longer develops `more-video-transcoding`, and moved its behavior into `transcode-video.rb`.
 
 ## Installation
 
