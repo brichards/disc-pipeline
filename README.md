@@ -254,6 +254,8 @@ disc-rip men-in-black-f1bb84 --playlist 00800.mpls
 
 If the disc is in the drive, the rip starts at once. If not, insert the disc. `overrides.json` keeps the choice by the fingerprint of the disc, so the disc rips the same playlist if it comes back.
 
+Studios like Lionsgate use playlist obfuscation to make Blu-ray copies more difficult. The [MakeMKV forum's Blu-ray section](https://forum.makemkv.com/forum/viewforum.php?f=8) keeps a thread for most obfuscated titles. A search for "[title] mpls site:forum.makemkv.com" usually finds the correct playlist number.
+
 ### disc-verify
 
 Decodes each title with read errors, to find damage in the file. It exits at once when no title needs a check.
