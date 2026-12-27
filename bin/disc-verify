@@ -20,9 +20,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from discpipe import disc, drainer, locks, manifest, notify, plan as planlib, probe, verify
 
 
+EXAMPLES = """Examples:
+  disc-verify sample-movie-f49b43          # check the titles with read errors
+  disc-verify sample-movie-f49b43 --all    # check each title
+  disc-verify sample-movie-f49b43 --force  # accept a title that failed only its duration check
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
+        epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug or disc folder; defaults to the current directory")

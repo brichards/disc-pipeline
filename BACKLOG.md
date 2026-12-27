@@ -8,11 +8,6 @@ completes an item deletes it from this file.
 A test compares the flag table of each command in the README with the flags
 that `argparse` defines. At this time, the two agree for each command.
 
-## Add usage examples to --help
-
-An `argparse` epilog shows the same usage examples as the README section of
-the command.
-
 ## Move the command docs into docs/
 
 When the README gets too long, the README keeps the overview, the install

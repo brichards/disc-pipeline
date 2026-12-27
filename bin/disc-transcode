@@ -20,9 +20,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from discpipe import drainer, locks, manifest, notify, plan as planlib, probe, transcode
 
 
+EXAMPLES = """Examples:
+  disc-transcode sample-movie-f49b43            # transcode the kept titles
+  disc-transcode sample-movie-f49b43 --dry-run  # show the commands, and transcode nothing
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
+        epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug or disc folder; defaults to the current directory")

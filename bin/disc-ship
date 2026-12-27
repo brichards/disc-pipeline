@@ -19,9 +19,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from discpipe import config, locks, manifest, notify, plan as planlib, ship
 
 
+EXAMPLES = """Examples:
+  disc-ship sample-movie-f49b43            # copy the files to the media library
+  disc-ship sample-movie-f49b43 --dry-run  # show the files to copy, and copy nothing
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
+        epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug or disc folder; defaults to the current directory")

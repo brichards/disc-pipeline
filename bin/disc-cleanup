@@ -22,9 +22,17 @@ from discpipe import config, disc, manifest, notify, plan as planlib, probe, shi
 MASTER_HEIGHT = 1080
 
 
+EXAMPLES = """Examples:
+  disc-cleanup                      # review each shipped disc
+  disc-cleanup sample-movie-f49b43  # review one disc
+  disc-cleanup --dry-run            # show the files to delete, and delete nothing
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
+        epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="one disc; default is every shipped disc")

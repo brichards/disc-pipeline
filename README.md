@@ -171,9 +171,9 @@ Each command accepts `--help`.
 Hand a new disc in the drive to a `disc-run --watch` session. `disc-watch` is a LaunchAgent that runs each time `/Volumes` changes.
 
 ```
-disc-watch --install
-disc-watch --status
-disc-watch              # run one check by hand
+disc-watch --install  # install the LaunchAgent
+disc-watch --status   # show whether the LaunchAgent is loaded
+disc-watch            # run one check by hand
 ```
 
 | Flag | Effect |
@@ -192,9 +192,9 @@ Notes:
 Start the next stage of each disc that is ready. `disc-run` reads the manifest of each disc, and starts a stage only when the resource for that stage is free. Then it exits, and does not wait for the stages. With `--watch`, it keeps the Mac awake and repeats the pass until nothing runs or starts for the grace period.
 
 ```
-disc-run
-disc-run --watch
-disc-run --dry-run
+disc-run            # start each stage that is ready, then exit
+disc-run --watch    # continue until nothing is left to do
+disc-run --dry-run  # show the next stages, and start nothing
 ```
 
 | Flag | Effect |
@@ -217,11 +217,11 @@ Notes:
 Scan the disc in the drive, rip each title over the minimum length, and eject the disc. A disc that is already in the ledger is skipped. A [decoy disc](#decoy-discs) is held for review.
 
 ```
-disc-rip
-disc-rip men-in-black-f1bb84
-disc-rip men-in-black-f1bb84 --playlist 00800.mpls
-disc-rip --dry-run
-disc-rip --redo
+disc-rip                      # rip the disc in the drive
+disc-rip sample-movie-f49b43  # rip this disc only, if it is in the drive
+disc-rip sample-movie-f49b43 --playlist 00800.mpls  # rip a decoy disc from this playlist
+disc-rip --dry-run            # scan the disc, and rip nothing
+disc-rip --redo               # rip each title again
 ```
 
 | Flag | Effect |
@@ -248,7 +248,7 @@ Notes:
 Some discs list dozens of almost identical feature-length playlists, and only one of them plays correctly. `disc-rip` finds this and holds the disc for review. Find the playlist that plays correctly, then record it:
 
 ```
-disc-rip men-in-black-f1bb84 --playlist 00800.mpls
+disc-rip sample-movie-f49b43 --playlist 00800.mpls
 ```
 
 If the disc is in the drive, the rip starts at once. If not, insert the disc. `overrides.json` keeps the choice by the fingerprint of the disc, so the disc rips the same playlist if it comes back.
@@ -260,9 +260,9 @@ Studios like Lionsgate use playlist obfuscation to make Blu-ray copies more diff
 Decode each title with read errors, and find out whether it is damaged. `disc-verify` exits at once when no title needs a check.
 
 ```
-disc-verify
-disc-verify --all
-disc-verify men-in-black-f1bb84 --force
+disc-verify sample-movie-f49b43          # check the titles with read errors
+disc-verify sample-movie-f49b43 --all    # check each title
+disc-verify sample-movie-f49b43 --force  # accept a title that failed only its duration check
 ```
 
 | Flag | Effect |
@@ -286,9 +286,9 @@ Notes:
 Propose a name for each ripped title, and write `plan.json`. `disc-identify` makes still frames and metadata for each title. Then an LLM proposes a [file name](#file-naming) or a rejection, and a confidence level, for each title.
 
 ```
-disc-identify
-disc-identify --frames-only
-disc-identify --from-log
+disc-identify sample-movie-f49b43                # write a naming plan
+disc-identify sample-movie-f49b43 --frames-only  # make the contact sheets, without the agent
+disc-identify sample-movie-f49b43 --from-log     # write the plan again from the last agent response
 ```
 
 | Flag | Effect |
@@ -314,9 +314,9 @@ Notes:
 Apply the `plan.json` that `disc-identify` wrote. `disc-apply` renames the kept titles, and moves the rejected titles to `rejected/`. When `disc-run` starts it, it applies the plan only if each title is high confidence. If not, it holds the disc for your review.
 
 ```
-disc-apply
-disc-apply --dry-run
-disc-apply --revert
+disc-apply sample-movie-f49b43            # review the plan, then apply it
+disc-apply sample-movie-f49b43 --dry-run  # show the changes, and change nothing
+disc-apply sample-movie-f49b43 --revert   # put each file back
 ```
 
 | Flag | Effect |
@@ -339,8 +339,8 @@ Notes:
 Transcode the titles that the review kept, into `transcoded/`. `disc-transcode` uses the video_transcoding tools: `transcode-video.rb` for 1080p and less, and `hevc-transcode.rb` for 4K. The output has the [expected layout](#file-naming), and keeps all subtitle tracks.
 
 ```
-disc-transcode
-disc-transcode --dry-run
+disc-transcode sample-movie-f49b43            # transcode the kept titles
+disc-transcode sample-movie-f49b43 --dry-run  # show the commands, and transcode nothing
 ```
 
 | Flag | Effect |
@@ -357,8 +357,8 @@ A new run transcodes only the files that are not complete. With `--redo`, it als
 Copy the transcoded output of a disc to the media library, and verify the copy. `disc-ship` copies the contents of `transcoded/` with rsync, then compares checksums. It does not run while a transcode is incomplete, or when the library volume is not mounted.
 
 ```
-disc-ship
-disc-ship --dry-run
+disc-ship sample-movie-f49b43            # copy the files to the media library
+disc-ship sample-movie-f49b43 --dry-run  # show the files to copy, and copy nothing
 ```
 
 | Flag | Effect |
@@ -379,8 +379,8 @@ Notes:
 Show the stage, progress, and next command or hold reason of each disc. `disc-status` also shows the space available in the pipeline root, as Finder counts it.
 
 ```
-disc-status
-disc-status --json
+disc-status         # show each disc
+disc-status --json  # write the output as JSON
 ```
 
 | Flag | Effect |
@@ -392,9 +392,9 @@ disc-status --json
 Offer to delete the files of each shipped disc, after a new check of the library copy. `disc-cleanup` is the only command that deletes a rip, a transcode or a disc folder, and it asks before each deletion.
 
 ```
-disc-cleanup
-disc-cleanup --dry-run
-disc-cleanup sample-movie-f49b43
+disc-cleanup                      # review each shipped disc
+disc-cleanup sample-movie-f49b43  # review one disc
+disc-cleanup --dry-run            # show the files to delete, and delete nothing
 ```
 
 | Flag | Effect |

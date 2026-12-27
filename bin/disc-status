@@ -26,9 +26,16 @@ NEXT = {
 }
 
 
+EXAMPLES = """Examples:
+  disc-status         # show each disc
+  disc-status --json  # write the output as JSON
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
+        epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args()

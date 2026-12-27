@@ -51,9 +51,17 @@ IDLE_GRACE = 120
 RETRY_INTERVAL = 600
 
 
+EXAMPLES = """Examples:
+  disc-run            # start each stage that is ready, then exit
+  disc-run --watch    # continue until nothing is left to do
+  disc-run --dry-run  # show the next stages, and start nothing
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
+        epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--watch", action="store_true",
                         help="keep polling until nothing is left to advance")
