@@ -1,0 +1,20 @@
+# disc-watch
+
+Hand a new disc in the drive to a `disc-run --watch` session. `disc-watch` is a LaunchAgent that runs each time `/Volumes` changes.
+
+```
+disc-watch --install  # install the LaunchAgent
+disc-watch --status   # show whether the LaunchAgent is loaded
+disc-watch            # run one check by hand
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--install` | Write the LaunchAgent to `~/Library/LaunchAgents`, and load it. Run it again if your `PATH` or the install location changes |
+| `--uninstall` | Unload and remove the LaunchAgent |
+| `--status` | Show whether the LaunchAgent is loaded |
+
+Notes:
+
+- A disc that is already in the ledger is ejected.
+- If a session is already open, the session finds the disc on its next pass.

@@ -10,17 +10,10 @@ ends first, no later pass comes, and the disc stays in the drive. This occurred
 with a screen that was locked from before the end of the rip until after the
 ship stage. At this time, the next `disc-run` ejects the disc.
 
-## Test the README flag tables against the commands
+## Test the flag tables against the commands
 
-A test compares the flag table of each command in the README with the flags
+A test compares the flag table on each command page in `docs/` with the flags
 that `argparse` defines. At this time, the two agree for each command.
-
-## Move the command docs into docs/
-
-When the README gets too long, the README keeps the overview, the install
-steps and a quick start. Each command gets one page in `docs/`. Use `docs/`,
-not a GitHub wiki: a pull request cannot change a wiki with the code, and a
-clone does not include the wiki.
 
 ## Remove triage.select_feature
 

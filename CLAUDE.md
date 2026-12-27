@@ -6,16 +6,18 @@ The pull request that completes an item deletes it from `BACKLOG.md`.
 ## Documentation
 
 `README.md` is the style reference. Match it rather than describing it back.
+Each command has its own page, `docs/<command>.md`.
 
 - Tables carry detail: flags, requirements, stages. Prose covers only what a table cannot.
-- Each command section is usage block, then flag table, then `Notes:` bullets if needed.
+- Each command page is the `--help` description, then examples, then flag table, then `Notes:` bullets if needed.
 - Declarative present tense. Second person for instructions.
 - Cross-reference by anchor, e.g. `[Decoy discs](#decoy-discs)`.
 - Plain ``` fences, no language tag. No emoji. No hard wrap.
 - State what does not work in `Current Limitations`, not in a footnote.
 - Rationale belongs in `Design notes` at the end, and only for facts about external tools.
 
-Any change to a command or feature updates `README.md` in the same branch.
+Any change to a command or feature updates its `docs/` page, and `README.md` if it
+applies there, in the same branch.
 
 ## Comments
 
