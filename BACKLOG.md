@@ -3,6 +3,13 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
+## Eject a disc after the session ends
+
+A `disc-run` session tries a failed eject again on each pass. If the session
+ends first, no later pass comes, and the disc stays in the drive. This occurred
+with a screen that was locked from before the end of the rip until after the
+ship stage. At this time, the next `disc-run` ejects the disc.
+
 ## Test the README flag tables against the commands
 
 A test compares the flag table of each command in the README with the flags
