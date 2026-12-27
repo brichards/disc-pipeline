@@ -40,3 +40,9 @@ disc-rip sample-movie-f49b43 --playlist 00800.mpls
 If the disc is in the drive, the rip starts at once. If not, insert the disc. `overrides.json` keeps the choice by the fingerprint of the disc, so the disc rips the same playlist if it comes back.
 
 Studios like Lionsgate use playlist obfuscation to make Blu-ray copies more difficult. The [MakeMKV forum's Blu-ray section](https://forum.makemkv.com/forum/viewforum.php?f=8) keeps a thread for most obfuscated titles. A search for "[title] mpls site:forum.makemkv.com" usually finds the correct playlist number.
+
+## Design notes
+
+**A clean exit is not always a clean rip.** MakeMKV reads around bad sectors and exits with 0. Thus `disc-rip` looks for read errors in the output, and marks a suspect rip. `disc-verify` decodes each suspect rip to find damage.
+
+**`disc-rip` checks each title by its runtime, not by its index.** MakeMKV title numbers change with the minimum-length setting, so each MakeMKV call uses the same value. `disc-rip` compares each ripped file with the runtime from the scan, and fails the title on a mismatch.

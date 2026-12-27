@@ -14,7 +14,7 @@ Each command has its own page, `docs/<command>.md`.
 - Cross-reference by anchor, e.g. `[Decoy discs](#decoy-discs)`.
 - Plain ``` fences, no language tag. No emoji. No hard wrap.
 - State what does not work in `Current Limitations`, not in a footnote.
-- Rationale belongs in `Design notes` at the end, and only for facts about external tools.
+- Rationale belongs in `Design notes` at the end of the command page, and only for facts about external tools.
 
 Any change to a command or feature updates its `docs/` page, and `README.md` if it
 applies there, in the same branch.

@@ -164,14 +164,6 @@ You can also use a folder of `.mkv` files from a different rip. Move the folder 
 
 A stage that you run by hand can move a disc forward. It then starts a `disc-run --watch` session for the next stages, if no session is open.
 
-## Design notes
-
-**`disc-cleanup` is the only script that deletes a rip, a transcode or a disc folder.** You must start it by hand. It deletes only the files in the pipeline root that pipeline scripts made. It asks for a separate approval for each stage of each disc.
-
-**A clean exit is not always a clean rip.** MakeMKV reads around bad sectors and exits with 0. Thus `disc-rip` looks for read errors in the output, and marks a suspect rip. `disc-verify` decodes each suspect rip to find damage.
-
-**`disc-rip` checks each title by its runtime, not by its index.** MakeMKV title numbers change with the minimum-length setting, so each MakeMKV call uses the same value. `disc-rip` compares each ripped file with the runtime from the scan, and fails the title on a mismatch.
-
 ## License
 
 MIT. See [LICENSE](LICENSE).
