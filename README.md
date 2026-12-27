@@ -4,7 +4,7 @@ A set of macOS scripts that converts your DVDs and Blu-ray discs into a digital 
 
 Insert a disc, and the pipeline rips, identifies, names, transcodes and transfers the finished files. It keeps the main feature and the extras of the disc. The audio and subtitle tracks follow your MakeMKV preferences (MakeMKV → Preferences → Advanced).
 
-The pipeline ejects each disc after its rip, so you can insert the next disc while the earlier discs continue through the other stages. When you are ready, a manual cleanup step deletes the local files of each shipped disc, after a new check of each stage.
+The pipeline ejects each disc after its rip, so you can insert the next disc while the earlier discs continue through the other stages. When you are ready, a manual cleanup step deletes the local files of each shipped disc, after a new check of the library copy.
 
 ## How it works
 
@@ -21,7 +21,7 @@ A disc moves through the stages below. Each stage does one job, records its prog
 | [`disc-transcode`](#disc-transcode) | Encodes the kept files. |
 | [`disc-ship`](#disc-ship) | Copies the finished files to your media library, and compares checksums to validate successful transfer. |
 | [`disc-status`](#disc-status) | Shows the stage of each disc, and which discs need you. |
-| [`disc-cleanup`](#disc-cleanup) | Offers the local files of a shipped disc for deletion, after a new check of each stage. You start it, and you approve each deletion. |
+| [`disc-cleanup`](#disc-cleanup) | Offers the local files of a shipped disc for deletion, after a new check of the library copy. You start it, and you approve each deletion. |
 
 ### Files on disk
 
@@ -389,7 +389,7 @@ disc-status --json
 
 ### disc-cleanup
 
-An interactive review of the pipeline root. After a new check of each completed stage, it offers files for deletion. It is the only command that deletes a rip, a transcode or a disc folder, and it asks before each deletion.
+An interactive review of the pipeline root. After a new check of the library copy, it offers files for deletion. It is the only command that deletes a rip, a transcode or a disc folder, and it asks before each deletion.
 
 ```
 disc-cleanup
