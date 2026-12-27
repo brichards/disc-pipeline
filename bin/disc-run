@@ -52,7 +52,9 @@ RETRY_INTERVAL = 600
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Advance the queue.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--watch", action="store_true",
                         help="keep polling until nothing is left to advance")
     parser.add_argument("--interval", type=int, default=config.POLL_INTERVAL,

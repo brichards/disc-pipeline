@@ -50,7 +50,9 @@ PLIST_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Watch for discs and start the pipeline.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--install", action="store_true",
                         help="write and load the LaunchAgent")
     parser.add_argument("--uninstall", action="store_true",

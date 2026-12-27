@@ -21,7 +21,9 @@ from discpipe import disc, drainer, locks, manifest, notify, plan as planlib, pr
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Decode-check a suspect rip.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug or disc folder; defaults to the current directory")
     parser.add_argument("--all", action="store_true",

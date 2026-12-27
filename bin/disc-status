@@ -27,7 +27,9 @@ NEXT = {
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Show the state of the queue.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args()
 

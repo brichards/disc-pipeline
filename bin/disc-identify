@@ -21,7 +21,9 @@ from discpipe import agent, drainer, manifest, notify, plan as planlib, probe
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Identify the files in a rip.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug or disc folder; defaults to the current directory")
     parser.add_argument("--refresh-frames", action="store_true",

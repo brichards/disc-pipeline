@@ -21,7 +21,9 @@ from discpipe import drainer, locks, manifest, notify, plan as planlib, probe, t
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Transcode a reviewed rip.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug or disc folder; defaults to the current directory")
     parser.add_argument("--dry-run", action="store_true",

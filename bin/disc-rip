@@ -18,7 +18,9 @@ from discpipe import config, disc, drainer, locks, makemkv, manifest, notify, pr
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Rip a disc into the queue.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug; rip only that disc, if it is in the drive")
     parser.add_argument("--disc", type=int, default=0, help="MakeMKV drive index")

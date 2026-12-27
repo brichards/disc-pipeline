@@ -24,7 +24,8 @@ MASTER_HEIGHT = 1080
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Offer to reclaim space from discs that have shipped.")
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="one disc; default is every shipped disc")
     parser.add_argument("--verify-only", action="store_true",

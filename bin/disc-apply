@@ -33,7 +33,9 @@ MARK = {
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Review and apply a naming plan.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug or disc folder; defaults to the current directory")
     parser.add_argument("--yes", action="store_true",
