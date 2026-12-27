@@ -168,7 +168,7 @@ Each command accepts `--help`.
 
 ### disc-watch
 
-Gives a new disc to a `disc-run --watch` session. It is a LaunchAgent that runs each time `/Volumes` changes.
+Hand a new disc in the drive to a `disc-run --watch` session. `disc-watch` is a LaunchAgent that runs each time `/Volumes` changes.
 
 ```
 disc-watch --install
@@ -189,7 +189,7 @@ Notes:
 
 ### disc-run
 
-Reads the manifest of each disc, and starts the next stage when that stage is ready and its resource is free. Then it exits, and does not wait for the stages. With `--watch`, it keeps the Mac awake and repeats the pass until nothing runs or starts for the grace period.
+Start the next stage of each disc that is ready. `disc-run` reads the manifest of each disc, and starts a stage only when the resource for that stage is free. Then it exits, and does not wait for the stages. With `--watch`, it keeps the Mac awake and repeats the pass until nothing runs or starts for the grace period.
 
 ```
 disc-run
@@ -214,7 +214,7 @@ Notes:
 
 ### disc-rip
 
-Scans the disc, rips each title over the minimum length, and ejects the disc. A disc that is already in the ledger is skipped. A [decoy disc](#decoy-discs) is held for review.
+Scan the disc in the drive, rip each title over the minimum length, and eject the disc. A disc that is already in the ledger is skipped. A [decoy disc](#decoy-discs) is held for review.
 
 ```
 disc-rip
@@ -257,7 +257,7 @@ Studios like Lionsgate use playlist obfuscation to make Blu-ray copies more diff
 
 ### disc-verify
 
-Decodes each title with read errors, to find damage in the file. It exits at once when no title needs a check.
+Decode each title with read errors, and find out whether it is damaged. `disc-verify` exits at once when no title needs a check.
 
 ```
 disc-verify
@@ -283,7 +283,7 @@ Notes:
 
 ### disc-identify
 
-Makes still frames and metadata for each title. Then an LLM writes `plan.json`, with a proposed [file name](#file-naming) or a rejection, and a confidence level, for each title.
+Propose a name for each ripped title, and write `plan.json`. `disc-identify` makes still frames and metadata for each title. Then an LLM proposes a [file name](#file-naming) or a rejection, and a confidence level, for each title.
 
 ```
 disc-identify
@@ -311,7 +311,7 @@ Notes:
 
 ### disc-apply
 
-Applies the `plan.json` from `disc-identify`. It renames the kept titles, and moves the rejected titles to `rejected/`. When `disc-run` starts it, it applies the plan only if each title is high confidence. If not, it holds the disc for your review.
+Apply the `plan.json` that `disc-identify` wrote. `disc-apply` renames the kept titles, and moves the rejected titles to `rejected/`. When `disc-run` starts it, it applies the plan only if each title is high confidence. If not, it holds the disc for your review.
 
 ```
 disc-apply
@@ -336,7 +336,7 @@ Notes:
 
 ### disc-transcode
 
-Encodes the kept titles with the video_transcoding tools: `transcode-video.rb` for 1080p and less, and `hevc-transcode.rb` for 4K. It writes the final files to `transcoded/` in the [expected layout](#file-naming), and keeps all subtitle tracks.
+Transcode the titles that the review kept, into `transcoded/`. `disc-transcode` uses the video_transcoding tools: `transcode-video.rb` for 1080p and less, and `hevc-transcode.rb` for 4K. The output has the [expected layout](#file-naming), and keeps all subtitle tracks.
 
 ```
 disc-transcode
@@ -354,7 +354,7 @@ A new run transcodes only the files that are not complete. With `--redo`, it als
 
 ### disc-ship
 
-Copies the contents of `transcoded/` to your media library with rsync, then compares checksums. It does not run while a transcode is incomplete, or when the library volume is not mounted.
+Copy the transcoded output of a disc to the media library, and verify the copy. `disc-ship` copies the contents of `transcoded/` with rsync, then compares checksums. It does not run while a transcode is incomplete, or when the library volume is not mounted.
 
 ```
 disc-ship
@@ -376,7 +376,7 @@ Notes:
 
 ### disc-status
 
-Shows the current stage, the progress, and the next command or the hold reason of each disc in the pipeline. It also shows the space available in the pipeline root, as Finder counts it.
+Show the stage, progress, and next command or hold reason of each disc. `disc-status` also shows the space available in the pipeline root, as Finder counts it.
 
 ```
 disc-status
@@ -389,7 +389,7 @@ disc-status --json
 
 ### disc-cleanup
 
-An interactive review of the pipeline root. After a new check of the library copy, it offers files for deletion. It is the only command that deletes a rip, a transcode or a disc folder, and it asks before each deletion.
+Offer to delete the files of each shipped disc, after a new check of the library copy. `disc-cleanup` is the only command that deletes a rip, a transcode or a disc folder, and it asks before each deletion.
 
 ```
 disc-cleanup

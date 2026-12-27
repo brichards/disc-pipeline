@@ -3,28 +3,6 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
-## Write the README in STE
-
-You tuned the README by hand in `756bb9e`, on 2026-09-19. After that, 12
-commits that Claude co-authored changed it: 64 lines added and 23 removed.
-Review each of those changes against the tuned version, then write the README
-in STE.
-
-Expand the "Decoy discs" section with this text:
-
-> Studios like Lionsgate use playlist obfuscation to make Blu-ray copying
-> harder. The [MakeMKV forum's Blu-ray
-> section](https://forum.makemkv.com/forum/viewforum.php?f=8) keeps a thread
-> for most obfuscated titles. Searching for "[title] mpls
-> site:forum.makemkv.com" usually finds the right playlist number.
-
-## Take each command's --help description from its docstring
-
-Each command now states its purpose three different ways: in `--help`, in its
-module docstring and in the README. `argparse` can take its description from
-the module docstring, so the two cannot differ. The command's README section
-then starts with the same sentence.
-
 ## Test the README flag tables against the commands
 
 A test compares the flag table of each command in the README with the flags
