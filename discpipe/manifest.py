@@ -3,7 +3,7 @@
 manifest.json in each disc folder records the stage and the titles of the
 disc. The ledger, ledger.jsonl in the queue root, records each disc by its
 fingerprint, and stays after disc-cleanup deletes the disc folder.
-overrides.json in the queue root records the playlist for a decoy disc.
+overrides.json in the queue root records the playlist to rip for a disc.
 """
 
 import json

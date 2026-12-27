@@ -31,7 +31,7 @@ def main():
     parser.add_argument("--wait", action="store_true",
                         help="block for the drive lock instead of stepping aside")
     parser.add_argument("--playlist", metavar="FILE",
-                        help="for a held decoy disc: the playlist to rip")
+                        help="rip only this playlist, and record the choice for the disc")
     args = parser.parse_args()
     if args.playlist and not args.target:
         notify.fail("--playlist needs the disc's slug: disc-rip <slug> --playlist FILE")
@@ -132,28 +132,26 @@ def _run(args, discs):
 
         _report(candidates, data["triage"])
 
-    if data["triage"]["obfuscated"]:
-        override = manifest.overrides_load().get(fingerprint)
-        if override:
-            wanted = override["playlist"]
-            picked = [t for t in candidates if t.source_file == wanted]
-            if not picked:
-                _park(data, f"override names {wanted}, not on this disc",
-                      mount, args)
-                notify.alert("Rip held", f"{label}: override {wanted} not found")
-                return 1
-            notify.say(f"Override: ripping {wanted} only")
-            candidates = picked
-        else:
-            reason = (
-                f"{data['triage']['decoy_cluster_size']} near-identical "
-                f"feature-length titles; correct playlist unknown"
-            )
-            _park(data, reason, mount, args)
-            notify.alert("Rip held", f"{label}: {reason}")
-            notify.say(f"Pick the playlist that plays, then: "
-                       f"disc-rip {slug} --playlist FILE")
+    override = manifest.overrides_load().get(fingerprint)
+    if override:
+        wanted = override["playlist"]
+        picked = [t for t in candidates if t.source_file == wanted]
+        if not picked:
+            _park(data, f"override names {wanted}, not on this disc", mount, args)
+            notify.alert("Rip held", f"{label}: override {wanted} not found")
             return 1
+        notify.say(f"Override: ripping {wanted} only")
+        candidates = picked
+    elif data["triage"]["obfuscated"]:
+        reason = (
+            f"{data['triage']['decoy_cluster_size']} near-identical "
+            f"feature-length titles; correct playlist unknown"
+        )
+        _park(data, reason, mount, args)
+        notify.alert("Rip held", f"{label}: {reason}")
+        notify.say(f"Pick the playlist that plays, then: "
+                   f"disc-rip {slug} --playlist FILE")
+        return 1
 
     raw_dir = manifest.subdir(slug, "raw")
     records = {_title_key(r): r for r in data["titles"]}

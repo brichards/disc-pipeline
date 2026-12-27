@@ -84,6 +84,17 @@ def test_a_decoy_disc_rips_only_its_override_from_the_stored_titles(rip, monkeyp
     assert rip.ripped == [1]
 
 
+def test_only_the_recorded_playlist_needs_space(rip):
+    """The Matrix Reloaded: the feature is listed three times, too few for a decoy disc."""
+    rip.titles = DECOYS
+    rip.space = 60 * GB
+    manifest.overrides_set("fp-vantage", "00801.mpls", note="test")
+
+    run(rip, playlist="00801.mpls")
+
+    assert rip.ripped == [1]
+
+
 @pytest.mark.parametrize("flag", [{"redo": True}, {"playlist": "00800.mpls"},
                                   {"dry_run": True}])
 def test_a_flag_that_changes_the_rip_scans_again(rip, flag):
