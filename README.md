@@ -219,7 +219,7 @@ Scan the disc in the drive, rip each title over the minimum length, and eject th
 ```
 disc-rip                      # rip the disc in the drive
 disc-rip sample-movie-f49b43  # rip this disc only, if it is in the drive
-disc-rip sample-movie-f49b43 --playlist 00800.mpls  # rip a decoy disc from this playlist
+disc-rip sample-movie-f49b43 --playlist 00800.mpls  # rip only this playlist
 disc-rip --dry-run            # scan the disc, and rip nothing
 disc-rip --redo               # rip each title again
 ```
