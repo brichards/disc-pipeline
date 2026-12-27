@@ -28,7 +28,7 @@ A disc moves through the stages below. Each stage does one job, records its prog
 ```
 ~/Movies/Rips/
 ├── ledger.jsonl              # persistent log of every disc processed by the pipeline
-├── overrides.json            # which playlist to rip, for discs that hide the movie among decoys
+├── overrides.json            # the playlist to rip, for each disc with a recorded choice
 ├── watch.log                 # one log for all discs
 └── sample-movie-f49b43/      # a ripped disc
     ├── manifest.json         # this disc's state
@@ -234,7 +234,7 @@ disc-rip --redo
 | `--redo` | Re-rip titles already marked done |
 | `--no-eject` | Leave the disc in the drive after a clean rip |
 | `--wait` | Wait for the drive lock instead of exiting when another rip is running |
-| `--playlist FILE` | For a held [decoy disc](#decoy-discs), record which playlist to rip. Needs the slug |
+| `--playlist FILE` | Rip only this playlist, and record the choice for the disc. Needs the slug |
 
 Notes:
 
@@ -243,6 +243,7 @@ Notes:
 - A rip with read errors stays in the drive until `disc-verify` has checked it.
 - Given a slug, it rips only that disc, and only if it is in the drive. `disc-run` uses this to retry a disc held for space or left mid-rip.
 - A retry of a disc held for space uses the titles from the first scan and does not scan the disc again. `--redo`, `--playlist` and `--dry-run` always scan.
+- A recorded playlist applies to each later rip of the disc, and `disc-rip` skips the other titles. To rip all the titles again, remove the disc from `overrides.json`.
 
 #### Decoy discs
 
