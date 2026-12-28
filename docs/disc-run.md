@@ -21,4 +21,3 @@ Notes:
 - `disc-watch` starts a session when you insert a disc. A stage that you run by hand also starts one when it moves a disc forward.
 - A stage that fails does not start again for that disc until the state of the disc changes. To retry sooner, start a new session.
 - A disc held for a cause that can clear by itself, such as disk space, the NAS or the agent, is retried every 10 minutes. The session stays open, and keeps the Mac awake, while a disc waits.
-- A disc that a stage could not eject, for example while the screen is locked, is ejected on a later pass. Each pass tries the eject one time.
