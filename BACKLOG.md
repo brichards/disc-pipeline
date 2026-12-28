@@ -3,11 +3,6 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
-## Test the flag tables against the commands
-
-A test compares the flag table on each command page in `docs/` with the flags
-that `argparse` defines. At this time, the two agree for each command.
-
 ## Remove triage.select_feature
 
 `triage.select_feature` has no caller in `bin/`, `discpipe/` or `tests/`.
