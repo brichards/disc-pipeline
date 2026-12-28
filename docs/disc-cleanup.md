@@ -19,7 +19,3 @@ Notes:
 - It never offers a 4K source rip for deletion.
 - It deletes only files that (1) are in the pipeline root and (2) a pipeline script made.
 - At the end, it shows the space available in the pipeline root, as Finder counts it.
-
-## Design notes
-
-**`disc-cleanup` is the only script that deletes a rip, a transcode or a disc folder.** You must start it by hand. It deletes only the files in the pipeline root that pipeline scripts made. It asks for a separate approval for each stage of each disc.
