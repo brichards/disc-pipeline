@@ -11,6 +11,15 @@ available, or from `disc-ship`, when the NAS is not mounted. `held_stage`
 records the stage. The code shows this problem. Nobody has seen it in
 operation.
 
+## Rip a damaged disc again after disc-verify
+
+When a title does not decode, `disc-verify` tells you to clean the disc, insert
+it again, and run `disc-rip --redo`. That command does not work. The disc is
+already in the ledger, so the watcher ejects it, and `disc-rip` refuses it
+without `--force`. `disc-rip --redo --force` works only while the disc stays in
+the drive, and it rips each title again, not only the damaged ones. A simulated
+disc shows this problem. Nobody has seen it in operation.
+
 ## CONTRIBUTING
 
 Covers running the tests and the conventions: one thought per commit, one
