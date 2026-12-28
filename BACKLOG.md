@@ -3,6 +3,13 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
+## Rip one copy of a title that a disc lists more than once
+
+A disc can list its feature two or three times, as copies of the same video
+segment. `disc-rip` rips each copy, unless you choose the titles with
+`--titles`. It can keep one copy by itself. The copies can have different
+chapters and audio tracks, so first decide which copy to keep.
+
 ## Eject a disc after the session ends
 
 A `disc-run` session tries a failed eject again on each pass. If the session
