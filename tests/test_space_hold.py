@@ -57,6 +57,15 @@ def test_a_disc_still_short_of_space_is_not_scanned_again(rip, root):
     assert data["state"] == manifest.HELD and data["held_retryable"]
 
 
+def test_a_retry_shows_the_playlist_of_each_title(rip, capsys):
+    run(rip)
+    capsys.readouterr()
+
+    run(rip)
+
+    assert FEATURE.source_file in capsys.readouterr().out
+
+
 def test_once_the_space_is_there_the_stored_titles_are_ripped(rip):
     run(rip)
     rip.space = 200 * GB

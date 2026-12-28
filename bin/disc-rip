@@ -174,8 +174,7 @@ def _run(args, discs):
     for title in have:
         notify.say(f"  have  title {title.index}  ({title.output_name})")
     for title in todo:
-        notify.say(f"  rip   title {title.index}  {title.duration}  "
-                   f"{notify.human_bytes(title.size_bytes)}")
+        notify.say(f"  rip   {_describe(title)}")
 
     if not todo:
         notify.say("\nEverything on this disc is already ripped.")
@@ -302,6 +301,12 @@ def _title_key(title):
         source, segments, name = (title.source_file, title.segment_map,
                                   title.output_name)
     return f"{source}|{segments}" if (source or segments) else name
+
+
+def _describe(title):
+    return (f"title {title.index:<3} {title.duration:>8}  "
+            f"{title.chapters or 'no':>3} chapters  "
+            f"{notify.human_bytes(title.size_bytes):>8}  {title.source_file}").rstrip()
 
 
 def _merge_titles(previous, candidates):
