@@ -128,20 +128,23 @@ EJECT_ATTEMPTS = 6
 EJECT_PAUSE = 5
 
 
-def eject(mount, attempts=EJECT_ATTEMPTS):
+def eject(mount):
     """diskutil does not eject a disc while a process has it open.
 
-    After a rip, a process often has the disc open for a short time. drutil can
-    eject a disc that is unmounted but still in the drive. drutil exits with 0
-    also when it ejects nothing, so only drutil status shows the result.
+    After a rip, a process often has the disc open for a short time. While the
+    screen is locked, loginwindow refuses each eject that is not forced. drutil
+    can eject a disc that is unmounted but still in the drive. drutil exits with
+    0 also when it ejects nothing, so only drutil status shows the result.
     """
+    normal = ["diskutil", "eject", str(mount)]
+    forced = ["diskutil", "eject", "force", str(mount)]
     refusal = ""
-    for attempt in range(attempts):
+    for attempt, command in enumerate([normal] * EJECT_ATTEMPTS + [forced]):
         if not Path(mount).exists():
             break
         if attempt:
             time.sleep(EJECT_PAUSE)
-        result = _run(["diskutil", "eject", str(mount)])
+        result = _run(command)
         if result is not None and result.returncode == 0:
             return True, ""
         refusal = _refusal(result)

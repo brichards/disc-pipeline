@@ -50,3 +50,5 @@ Studios like Lionsgate use playlist obfuscation to make Blu-ray copies more diff
 **A clean exit is not always a clean rip.** MakeMKV reads around bad sectors and exits with 0. Thus `disc-rip` looks for read errors in the output, and marks a suspect rip. `disc-verify` decodes each suspect rip to find damage.
 
 **`disc-rip` checks each title by its runtime, not by its index.** MakeMKV title numbers change with the minimum-length setting, so each MakeMKV call uses the same value. `disc-rip` compares each ripped file with the runtime from the scan, and fails the title on a mismatch.
+
+**While the screen is locked, macOS refuses a normal eject.** `loginwindow` refuses each `diskutil eject`, but not a forced eject. Thus a disc that is still in the drive after six normal attempts gets one forced eject. A forced eject does not wait for a program that has the disc open.
