@@ -28,6 +28,7 @@ Notes:
 - A rip with read errors stays in the drive until `disc-verify` checks it.
 - With a slug, `disc-rip` rips only that disc, and only if it is in the drive. `disc-run` uses this to retry a disc held for space, or a disc with an incomplete rip.
 - A retry of a disc held for space uses the titles from the first scan, and does not scan the disc again. `--redo` and `--dry-run` always scan.
+- If a Blu-ray lists a title more than once, `disc-rip` rips one copy. It prefers a copy with chapters, then the copy with the most audio and subtitle tracks. To rip a different copy, choose it with `--titles`.
 - `disc-rip` shows the number and the playlist of each title. A DVD title has no playlist, so choose it by its number.
 - `--titles` needs the slug only when the disc is not in the drive. `disc-rip` then records the choice, and you insert the disc to rip it.
 - The chosen titles apply to each later rip of the disc, and `disc-rip` skips the other titles. To rip all the titles again, remove the disc from `overrides.json`.
