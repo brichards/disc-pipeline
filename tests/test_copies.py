@@ -25,6 +25,13 @@ def test_the_copy_with_chapters_and_the_most_tracks_is_kept(titles):
     assert triage.copies(titles) == {2: 1, 3: 1, 4: 0}
 
 
+def test_a_copy_with_no_audio_does_not_replace_a_copy_with_audio():
+    titles = [record(0, "00800.mpls", "2", 8297, 36, 0, 0),
+              record(1, "00002.m2ts", "2", 8297, 0, 19, 64)]
+
+    assert triage.skips(titles) == {0: "no audio"}
+
+
 @pytest.mark.parametrize("other", [
     record(1, "00801.mpls", "2", 7900, 36, 17, 56),
     record(1, "00801.mpls", "2,3", 8297, 36, 17, 56),

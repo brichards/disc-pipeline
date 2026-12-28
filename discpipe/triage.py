@@ -99,6 +99,18 @@ def copies(records):
     return copy_of
 
 
+def skips(records):
+    """Give the reason to skip each title that has no audio or is a copy.
+
+    A copyright notice has no audio track.
+    """
+    reasons = {r["index"]: "no audio" for r in records if not r["audio_tracks"]}
+    heard = [r for r in records if r["index"] not in reasons]
+    reasons.update((index, f"copy of title {best}")
+                   for index, best in copies(heard).items())
+    return reasons
+
+
 def select_feature(titles, expected_seconds=None):
     candidates = [t for t in titles if t.seconds >= config.FEATURE_MIN_SECONDS]
     if not candidates:

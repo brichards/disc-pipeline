@@ -12,12 +12,13 @@ import pytest
 from discpipe import disc, makemkv, manifest
 
 GB = 1000**3
+SOUND = [makemkv.Stream(kind="Audio")]
 FEATURE = makemkv.Title(index=0, seconds=6600, duration="1:50:00", size_bytes=40 * GB,
                         source_file="00800.mpls", segment_map="1",
-                        output_name="Vantage Point-00.mkv")
+                        output_name="Vantage Point-00.mkv", streams=SOUND)
 DECOYS = [makemkv.Title(index=i, seconds=6600, duration="1:50:00", size_bytes=40 * GB,
                         source_file=f"0080{i}.mpls", segment_map=str(i),
-                        output_name=f"Vantage Point-0{i}.mkv")
+                        output_name=f"Vantage Point-0{i}.mkv", streams=SOUND)
           for i in range(3)]
 
 
@@ -118,6 +119,30 @@ def test_a_repeated_title_is_ripped_one_time(rip, titles, ripped):
     run(rip, titles=titles)
 
     assert rip.ripped == ripped
+
+
+NOTICE = replace(FEATURE, index=1, seconds=340, source_file="00055.mpls", segment_map="4",
+                 output_name="Vantage Point-01.mkv", streams=[])
+
+
+@pytest.mark.parametrize("titles, ripped", [(None, [0]), ("1", [1])])
+def test_a_title_with_no_audio_is_ripped_only_when_chosen(rip, titles, ripped):
+    rip.titles = [FEATURE, NOTICE]
+    rip.space = 200 * GB
+
+    run(rip, titles=titles)
+
+    assert rip.ripped == ripped
+
+
+def test_a_disc_with_no_title_to_rip_is_held(rip):
+    """With no title to rip, disc-rip said that the disc was already ripped."""
+    rip.titles = [NOTICE]
+
+    assert run(rip) == 1
+
+    assert manifest.load("vantage-point-fp-van")["state"] == manifest.HELD
+    assert manifest.ledger_find("fp-vantage") is None
 
 
 def test_a_retry_rips_the_chosen_title_after_makemkv_renumbers_it(rip):
