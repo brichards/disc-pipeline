@@ -101,16 +101,18 @@ class FakeDrive:
     Both measured on 2026-10-06 by holding a file open on a mounted Blu-ray.
     """
 
-    def __init__(self, held_for=0, drutil_ejects=False):
+    def __init__(self, held_for=0, force_ejects=True, drutil_ejects=False):
         self.held_for = held_for
+        self.force_ejects = force_ejects
         self.drutil_ejects = drutil_ejects
         self.loaded = True
         self.calls = []
 
     def run(self, argv, **kwargs):
-        self.calls.append(" ".join(argv[:2]))
+        forced = argv[:3] == ["diskutil", "eject", "force"]
+        self.calls.append(" ".join(argv[:3 if forced else 2]))
         if argv[:2] == ["diskutil", "eject"]:
-            if self.held_for:
+            if self.held_for and not (forced and self.force_ejects):
                 self.held_for -= 1
                 return subprocess.CompletedProcess(argv, 1, "", DISSENT)
             self.loaded = False
@@ -137,12 +139,20 @@ def test_a_disc_held_for_a_moment_is_ejected_once_let_go(drive, tmp_path):
     fake = drive(held_for=2)
 
     assert disc.eject(tmp_path) == (True, "")
-    assert fake.calls.count("diskutil eject") == 3
+    assert fake.calls == ["diskutil eject"] * 3
+
+
+def test_a_disc_that_stays_held_is_ejected_by_force(drive, tmp_path):
+    """loginwindow refuses each normal eject while the screen is locked."""
+    fake = drive(held_for=99)
+
+    assert disc.eject(tmp_path) == (True, "")
+    assert fake.calls == ["diskutil eject"] * 6 + ["diskutil eject force"]
 
 
 def test_drutil_exiting_0_is_not_an_eject(drive, tmp_path):
     """The Gangster Squad failure: logged "Ejected" with the disc still mounted."""
-    fake = drive(held_for=99)
+    fake = drive(held_for=99, force_ejects=False)
 
     ok, why = disc.eject(tmp_path)
 
@@ -153,7 +163,7 @@ def test_drutil_exiting_0_is_not_an_eject(drive, tmp_path):
 
 def test_one_attempt_makes_one_diskutil_call(drive, tmp_path):
     """The drainer tries once on each pass, so a locked screen does not delay it."""
-    fake = drive(held_for=99)
+    fake = drive(held_for=99, force_ejects=False)
 
     assert disc.eject(tmp_path, attempts=1)[0] is False
     assert fake.calls.count("diskutil eject") == 1
