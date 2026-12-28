@@ -3,10 +3,6 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
-## Remove triage.select_feature
-
-`triage.select_feature` has no caller in `bin/`, `discpipe/` or `tests/`.
-
 ## Show the correct retry command in disc-status
 
 For each retryable hold, `disc-status` shows `disc-rip` as the command. A

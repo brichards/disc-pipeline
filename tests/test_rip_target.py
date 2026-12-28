@@ -67,6 +67,15 @@ def test_titles_are_recorded_for_a_disc_not_in_the_drive(rip):
     assert manifest.overrides_load()["fp-decoy"]["titles"] == ["00800.mpls"]
 
 
+def test_a_choice_by_word_is_recorded_for_a_disc_not_in_the_drive(rip):
+    data = manifest.new("men-in-black-f1bb84", "fp-mib", "MEN_IN_BLACK", "bluray")
+    manifest.save(data)
+
+    rip("men-in-black-f1bb84", "--titles", "extras")
+
+    assert manifest.overrides_load()["fp-mib"]["titles"] == "extras"
+
+
 def test_titles_for_the_disc_in_the_drive_need_no_slug(rip):
     code, ripped = rip("--titles", "1")
 

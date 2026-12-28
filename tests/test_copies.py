@@ -29,7 +29,7 @@ def test_a_copy_with_no_audio_does_not_replace_a_copy_with_audio():
     titles = [record(0, "00800.mpls", "2", 8297, 36, 0, 0),
               record(1, "00002.m2ts", "2", 8297, 0, 19, 64)]
 
-    assert triage.skips(titles) == {0: "no audio"}
+    assert triage.skips(titles, "all") == {0: "no audio"}
 
 
 @pytest.mark.parametrize("other", [

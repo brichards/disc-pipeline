@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Scan the disc in the drive, rip each title over the minimum length, and eject the disc.
 
-disc-rip does not choose extras. disc-identify names the titles after the rip.
+--titles feature rips only the feature, and --titles extras rips only the extras.
+If more than one title can be the feature, "feature" holds the disc until you choose.
+disc-identify names the titles after the rip.
 
 disc-rip skips a title with no audio, for example a copyright notice. If a
-Blu-ray lists a title more than once, disc-rip rips one copy. --titles overrides
-both.
+Blu-ray lists a title more than once, disc-rip rips one copy. To rip a skipped
+title, give its number or its playlist to --titles.
 
 A disc that is already in the ledger is skipped. A decoy disc is held until you
 choose its playlist with --titles. A rip with read errors stays in the drive
@@ -24,6 +26,8 @@ from discpipe import config, disc, drainer, locks, makemkv, manifest, notify, pr
 EXAMPLES = """Examples:
   disc-rip                      # rip the disc in the drive
   disc-rip sample-movie-f49b43  # rip this disc only, if it is in the drive
+  disc-rip --titles feature     # rip only the feature
+  disc-rip --titles extras      # rip only the extras
   disc-rip --titles 0,2         # rip only titles 0 and 2
   disc-rip --titles 00800.mpls  # rip only this playlist
   disc-rip --dry-run            # scan the disc, and rip nothing
@@ -48,8 +52,8 @@ def main():
     parser.add_argument("--wait", action="store_true",
                         help="block for the drive lock instead of stepping aside")
     parser.add_argument("--titles", metavar="LIST",
-                        help="rip only these titles, by number or playlist, and "
-                             "record the choice for the disc")
+                        help="rip all, feature, extras, or a list of titles by "
+                             "number or playlist, and record the choice for the disc")
     args = parser.parse_args()
 
     try:
@@ -85,17 +89,24 @@ def main():
 
 
 def _choose_titles(data, args):
+    choice = args.titles
+    if choice not in config.TITLE_CHOICES:
+        choice = _listed_titles(data, choice)
+    if not args.dry_run:
+        manifest.overrides_set(data["fingerprint"], choice, note="disc-rip --titles")
+    return choice
+
+
+def _listed_titles(data, names):
     titles = _stored_titles(data)
     chosen = []
-    for name in filter(None, map(str.strip, args.titles.split(","))):
+    for name in filter(None, map(str.strip, names.split(","))):
         found = [_source(t) for t in titles if name in (str(t.index), t.source_file)]
         if not found:
             for title in titles:
                 notify.say(f"  {_describe(title)}")
             notify.fail(f"{data['slug']} has no title {name}")
         chosen += found
-    if not args.dry_run:
-        manifest.overrides_set(data["fingerprint"], chosen, note="disc-rip --titles")
     return chosen
 
 
@@ -157,18 +168,18 @@ def _run(args, discs):
         _report(candidates, data["triage"])
 
     if args.titles:
-        chosen = _choose_titles(data, args)
+        choice = _choose_titles(data, args)
     else:
-        chosen = manifest.overrides_load().get(fingerprint, {}).get("titles")
-    if chosen:
-        missing = set(chosen) - {_source(t) for t in candidates}
+        choice = manifest.overrides_load().get(fingerprint, {}).get("titles") or "all"
+    if choice not in config.TITLE_CHOICES:
+        missing = set(choice) - {_source(t) for t in candidates}
         if missing:
             reason = f"chosen titles not on this disc: {', '.join(sorted(missing))}"
             _park(data, reason, mount, args)
             notify.alert("Rip held", f"{label}: {reason}")
             return 1
         notify.say("Ripping only the titles chosen for this disc.")
-        candidates = [t for t in candidates if _source(t) in chosen]
+        candidates = [t for t in candidates if _source(t) in choice]
     elif data["triage"]["obfuscated"]:
         reason = (
             f"{data['triage']['decoy_cluster_size']} near-identical "
@@ -180,13 +191,13 @@ def _run(args, discs):
                    f"disc-rip {slug} --titles FILE")
         return 1
     else:
-        skip = triage.skips(data["titles"])
+        skip = triage.skips(data["titles"], choice)
         for title in candidates:
             if title.index in skip:
                 notify.say(f"  skip  {_describe(title)}  ({skip[title.index]})")
         candidates = [t for t in candidates if t.index not in skip]
         if not candidates:
-            reason = "no title to rip"
+            reason = f"no title to rip with --titles {choice}"
             _park(data, reason, mount, args)
             notify.alert("Rip held", f"{label}: {reason}")
             notify.say(f"To rip a skipped title: disc-rip {slug} --titles LIST")

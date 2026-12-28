@@ -20,6 +20,8 @@ MAKEMKVCON = Path("/Applications/MakeMKV.app/Contents/MacOS/makemkvcon")
 
 MIN_TITLE_LENGTH = 240
 
+TITLE_CHOICES = ("all", "feature", "extras")
+
 SPACE_HEADROOM_BYTES = 10 * 1000**3
 
 POLL_INTERVAL = 30
