@@ -3,6 +3,9 @@
 
 disc-rip does not choose extras. disc-identify names the titles after the rip.
 
+If a Blu-ray lists a title more than once, disc-rip rips one copy. --titles
+overrides this choice.
+
 A disc that is already in the ledger is skipped. A decoy disc is held until you
 choose its playlist with --titles. A rip with read errors stays in the drive
 until disc-verify checks it.
@@ -175,6 +178,13 @@ def _run(args, discs):
         notify.say(f"Pick the playlist that plays, then: "
                    f"disc-rip {slug} --titles FILE")
         return 1
+    else:
+        copy_of = triage.copies(data["titles"])
+        for title in candidates:
+            if title.index in copy_of:
+                notify.say(f"  skip  {_describe(title)}  "
+                           f"(copy of title {copy_of[title.index]})")
+        candidates = [t for t in candidates if t.index not in copy_of]
 
     raw_dir = manifest.subdir(slug, "raw")
     records = {_title_key(r): r for r in data["titles"]}

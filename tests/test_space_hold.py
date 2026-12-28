@@ -108,6 +108,18 @@ def test_only_the_chosen_titles_need_space(rip, titles, ripped):
     assert rip.ripped == ripped
 
 
+@pytest.mark.parametrize("titles, ripped", [(None, [0]), ("1", [1])])
+def test_a_repeated_title_is_ripped_one_time(rip, titles, ripped):
+    rip.titles = [replace(FEATURE, chapters=18),
+                  replace(FEATURE, index=1, source_file="00001.m2ts",
+                          output_name="Vantage Point-01.mkv")]
+    rip.space = 60 * GB
+
+    run(rip, titles=titles)
+
+    assert rip.ripped == ripped
+
+
 def test_a_retry_rips_the_chosen_title_after_makemkv_renumbers_it(rip):
     rip.titles = DECOYS
     run(rip, titles="2")

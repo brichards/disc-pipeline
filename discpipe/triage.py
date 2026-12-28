@@ -79,6 +79,26 @@ def segment_order_consistency(titles):
     return 1.0 if total == 0 else agree / total
 
 
+def copies(records):
+    """Give the index of the title to keep for each title that is a copy of it.
+
+    A Blu-ray segment number is the name of an .m2ts file, so titles with the
+    same segments and the same runtime have the same video.
+    """
+    groups = {}
+    for record in records:
+        if record["source_file"] and record["segment_map"]:
+            key = (record["segment_map"], record["seconds"])
+            groups.setdefault(key, []).append(record)
+
+    copy_of = {}
+    for group in groups.values():
+        best = max(group, key=lambda r: (r["chapters"] > 0,
+                                         r["audio_tracks"] + r["subtitle_tracks"]))
+        copy_of.update({r["index"]: best["index"] for r in group if r is not best})
+    return copy_of
+
+
 def select_feature(titles, expected_seconds=None):
     candidates = [t for t in titles if t.seconds >= config.FEATURE_MIN_SECONDS]
     if not candidates:
