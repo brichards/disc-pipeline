@@ -5,6 +5,7 @@ MakeMKV scan again, of a disc that the first run scanned.
 """
 
 from argparse import Namespace
+from dataclasses import replace
 
 import pytest
 
@@ -42,9 +43,9 @@ def rip(script, root, monkeypatch, tmp_path):
     return rip
 
 
-def run(rip, redo=False, playlist=None, dry_run=False):
+def run(rip, redo=False, titles=None, dry_run=False):
     args = Namespace(disc=0, force=False, dry_run=dry_run, redo=redo, no_eject=True,
-                     wait=False, playlist=playlist)
+                     wait=False, titles=titles)
     return rip._run(args, rip.drive)
 
 
@@ -55,6 +56,15 @@ def test_a_disc_still_short_of_space_is_not_scanned_again(rip, root):
     assert rip.scans == 1
     data = manifest.load("vantage-point-fp-van")
     assert data["state"] == manifest.HELD and data["held_retryable"]
+
+
+def test_a_retry_shows_the_playlist_of_each_title(rip, capsys):
+    run(rip)
+    capsys.readouterr()
+
+    run(rip)
+
+    assert FEATURE.source_file in capsys.readouterr().out
 
 
 def test_once_the_space_is_there_the_stored_titles_are_ripped(rip):
@@ -74,7 +84,7 @@ def test_a_decoy_disc_rips_only_its_override_from_the_stored_titles(rip, monkeyp
         "titles_seen": 3, "titles_over_minimum": 3, "longest_seconds": 6600,
         "decoy_cluster_size": 3, "obfuscated": True, "segment_order_consistency": 0.5,
         "classifications": {}})
-    manifest.overrides_set("fp-vantage", "00801.mpls", note="test")
+    manifest.overrides_set("fp-vantage", ["00801.mpls"], note="test")
     run(rip)
     rip.space = 200 * GB
 
@@ -84,19 +94,52 @@ def test_a_decoy_disc_rips_only_its_override_from_the_stored_titles(rip, monkeyp
     assert rip.ripped == [1]
 
 
-def test_only_the_recorded_playlist_needs_space(rip):
+@pytest.mark.parametrize("titles, ripped", [("1", [1]), ("00801.mpls", [1]),
+                                            ("0, 2", [0, 2])])
+def test_only_the_chosen_titles_need_space(rip, titles, ripped):
     """The Matrix Reloaded: the feature is listed three times, too few for a decoy disc."""
     rip.titles = DECOYS
-    rip.space = 60 * GB
-    manifest.overrides_set("fp-vantage", "00801.mpls", note="test")
+    run(rip)
+    rip.space = 100 * GB
 
-    run(rip, playlist="00801.mpls")
+    run(rip, titles=titles)
+
+    assert rip.scans == 1
+    assert rip.ripped == ripped
+
+
+def test_a_retry_rips_the_chosen_title_after_makemkv_renumbers_it(rip):
+    rip.titles = DECOYS
+    run(rip, titles="2")
+    rip.titles = [replace(DECOYS[2], index=0), replace(DECOYS[0], index=2)]
+    rip.space = 200 * GB
+
+    run(rip, redo=True)
+
+    assert rip.ripped == [0]
+
+
+def test_a_title_that_is_not_on_the_disc_is_refused(rip):
+    rip.titles = DECOYS
+
+    with pytest.raises(SystemExit):
+        run(rip, titles="0,9")
+
+    assert rip.ripped == []
+    assert manifest.overrides_load() == {}
+
+
+def test_a_dvd_title_is_chosen_by_its_number(rip):
+    """A DVD title has no playlist."""
+    rip.titles = [replace(t, source_file="") for t in DECOYS]
+    rip.space = 60 * GB
+
+    run(rip, titles="1")
 
     assert rip.ripped == [1]
 
 
-@pytest.mark.parametrize("flag", [{"redo": True}, {"playlist": "00800.mpls"},
-                                  {"dry_run": True}])
+@pytest.mark.parametrize("flag", [{"redo": True}, {"dry_run": True}])
 def test_a_flag_that_changes_the_rip_scans_again(rip, flag):
     run(rip)
 

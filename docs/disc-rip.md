@@ -5,7 +5,8 @@ Scan the disc in the drive, rip each title over the minimum length, and eject th
 ```
 disc-rip                      # rip the disc in the drive
 disc-rip sample-movie-f49b43  # rip this disc only, if it is in the drive
-disc-rip sample-movie-f49b43 --playlist 00800.mpls  # rip only this playlist
+disc-rip --titles 0,2         # rip only titles 0 and 2
+disc-rip --titles 00800.mpls  # rip only this playlist
 disc-rip --dry-run            # scan the disc, and rip nothing
 disc-rip --redo               # rip each title again
 ```
@@ -18,7 +19,7 @@ disc-rip --redo               # rip each title again
 | `--redo` | Rip again the titles that are already done |
 | `--no-eject` | Keep the disc in the drive after a clean rip |
 | `--wait` | Wait for the drive lock, and do not exit when another rip is in progress |
-| `--playlist FILE` | Rip only this playlist, and record the choice for the disc. Needs the slug |
+| `--titles LIST` | Rip only these titles, and record the choice for the disc. The list is comma-separated, and names each title by its number or its playlist |
 
 Notes:
 
@@ -26,15 +27,17 @@ Notes:
 - A new run of `disc-rip` rips only the failed titles again. `--redo` rips each title again.
 - A rip with read errors stays in the drive until `disc-verify` checks it.
 - With a slug, `disc-rip` rips only that disc, and only if it is in the drive. `disc-run` uses this to retry a disc held for space, or a disc with an incomplete rip.
-- A retry of a disc held for space uses the titles from the first scan, and does not scan the disc again. `--redo`, `--playlist` and `--dry-run` always scan.
-- A recorded playlist applies to each later rip of the disc, and `disc-rip` skips the other titles. To rip all the titles again, remove the disc from `overrides.json`.
+- A retry of a disc held for space uses the titles from the first scan, and does not scan the disc again. `--redo` and `--dry-run` always scan.
+- `disc-rip` shows the number and the playlist of each title. A DVD title has no playlist, so choose it by its number.
+- `--titles` needs the slug only when the disc is not in the drive. `disc-rip` then records the choice, and you insert the disc to rip it.
+- The chosen titles apply to each later rip of the disc, and `disc-rip` skips the other titles. To rip all the titles again, remove the disc from `overrides.json`.
 
 ## Decoy discs
 
 Some discs list dozens of almost identical feature-length playlists, and only one of them plays correctly. `disc-rip` finds this and holds the disc for review. Find the playlist that plays correctly, then record it:
 
 ```
-disc-rip sample-movie-f49b43 --playlist 00800.mpls
+disc-rip sample-movie-f49b43 --titles 00800.mpls
 ```
 
 If the disc is in the drive, the rip starts at once. If not, insert the disc. `overrides.json` keeps the choice by the fingerprint of the disc, so the disc rips the same playlist if it comes back.

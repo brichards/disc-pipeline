@@ -4,7 +4,7 @@
 disc-rip does not choose extras. disc-identify names the titles after the rip.
 
 A disc that is already in the ledger is skipped. A decoy disc is held until you
-record its playlist with --playlist. A rip with read errors stays in the drive
+choose its playlist with --titles. A rip with read errors stays in the drive
 until disc-verify checks it.
 """
 
@@ -20,7 +20,8 @@ from discpipe import config, disc, drainer, locks, makemkv, manifest, notify, pr
 EXAMPLES = """Examples:
   disc-rip                      # rip the disc in the drive
   disc-rip sample-movie-f49b43  # rip this disc only, if it is in the drive
-  disc-rip sample-movie-f49b43 --playlist 00800.mpls  # rip only this playlist
+  disc-rip --titles 0,2         # rip only titles 0 and 2
+  disc-rip --titles 00800.mpls  # rip only this playlist
   disc-rip --dry-run            # scan the disc, and rip nothing
   disc-rip --redo               # rip each title again
 """
@@ -42,11 +43,10 @@ def main():
                         help="leave the disc in the drive when the rip is clean")
     parser.add_argument("--wait", action="store_true",
                         help="block for the drive lock instead of stepping aside")
-    parser.add_argument("--playlist", metavar="FILE",
-                        help="rip only this playlist, and record the choice for the disc")
+    parser.add_argument("--titles", metavar="LIST",
+                        help="rip only these titles, by number or playlist, and "
+                             "record the choice for the disc")
     args = parser.parse_args()
-    if args.playlist and not args.target:
-        notify.fail("--playlist needs the disc's slug: disc-rip <slug> --playlist FILE")
 
     try:
         config.check_environment()
@@ -54,13 +54,14 @@ def main():
         notify.alert("Rip cannot start", str(exc))
         notify.fail(str(exc))
 
-    if args.playlist:
-        _record_playlist(args.target, args.playlist)
-
     discs = disc.find_discs()
     if args.target:
         discs = [d for d in discs if _slug(*d) == args.target]
-        if not discs and args.playlist:
+        if not discs and args.titles:
+            data = manifest.find(args.target)
+            if data is None:
+                notify.fail(f"no queue entry named {args.target!r}")
+            _choose_titles(data, args)
             notify.say(f"Insert {args.target} to rip it.")
             return 0
         if not discs:
@@ -79,12 +80,19 @@ def main():
         return 0
 
 
-def _record_playlist(slug, playlist):
-    data = manifest.find(slug)
-    if data is None:
-        notify.fail(f"no queue entry named {slug!r}")
-    manifest.overrides_set(data["fingerprint"], playlist, note="disc-rip --playlist")
-    notify.say(f"{slug} will rip {playlist}")
+def _choose_titles(data, args):
+    titles = _stored_titles(data)
+    chosen = []
+    for name in filter(None, map(str.strip, args.titles.split(","))):
+        found = [_source(t) for t in titles if name in (str(t.index), t.source_file)]
+        if not found:
+            for title in titles:
+                notify.say(f"  {_describe(title)}")
+            notify.fail(f"{data['slug']} has no title {name}")
+        chosen += found
+    if not args.dry_run:
+        manifest.overrides_set(data["fingerprint"], chosen, note="disc-rip --titles")
+    return chosen
 
 
 def _slug(mount, kind):
@@ -121,7 +129,7 @@ def _run(args, discs):
 
     min_length = config.MIN_TITLE_LENGTH
     logs = manifest.subdir(slug, "logs")
-    known = _held_for_space(data) and not (args.redo or args.playlist or args.dry_run)
+    known = _held_for_space(data) and not (args.redo or args.dry_run)
 
     if known:
         notify.say("This disc is already scanned. The rip uses the titles from "
@@ -144,16 +152,19 @@ def _run(args, discs):
 
         _report(candidates, data["triage"])
 
-    override = manifest.overrides_load().get(fingerprint)
-    if override:
-        wanted = override["playlist"]
-        picked = [t for t in candidates if t.source_file == wanted]
-        if not picked:
-            _park(data, f"override names {wanted}, not on this disc", mount, args)
-            notify.alert("Rip held", f"{label}: override {wanted} not found")
+    if args.titles:
+        chosen = _choose_titles(data, args)
+    else:
+        chosen = manifest.overrides_load().get(fingerprint, {}).get("titles")
+    if chosen:
+        missing = set(chosen) - {_source(t) for t in candidates}
+        if missing:
+            reason = f"chosen titles not on this disc: {', '.join(sorted(missing))}"
+            _park(data, reason, mount, args)
+            notify.alert("Rip held", f"{label}: {reason}")
             return 1
-        notify.say(f"Override: ripping {wanted} only")
-        candidates = picked
+        notify.say("Ripping only the titles chosen for this disc.")
+        candidates = [t for t in candidates if _source(t) in chosen]
     elif data["triage"]["obfuscated"]:
         reason = (
             f"{data['triage']['decoy_cluster_size']} near-identical "
@@ -162,7 +173,7 @@ def _run(args, discs):
         _park(data, reason, mount, args)
         notify.alert("Rip held", f"{label}: {reason}")
         notify.say(f"Pick the playlist that plays, then: "
-                   f"disc-rip {slug} --playlist FILE")
+                   f"disc-rip {slug} --titles FILE")
         return 1
 
     raw_dir = manifest.subdir(slug, "raw")
@@ -174,8 +185,7 @@ def _run(args, discs):
     for title in have:
         notify.say(f"  have  title {title.index}  ({title.output_name})")
     for title in todo:
-        notify.say(f"  rip   title {title.index}  {title.duration}  "
-                   f"{notify.human_bytes(title.size_bytes)}")
+        notify.say(f"  rip   {_describe(title)}")
 
     if not todo:
         notify.say("\nEverything on this disc is already ripped.")
@@ -194,7 +204,13 @@ def _run(args, discs):
         )
         _park(data, reason, mount, args, retryable=True, stage="rip")
         notify.alert("Rip held", f"{label}: {reason}")
-        notify.say("Free some space and run disc-rip again.")
+        if len(todo) > 1:
+            longest = max(todo, key=lambda t: t.seconds)
+            notify.say("Free some space and run disc-rip again, or choose the "
+                       "titles to rip:")
+            notify.say(f"  disc-rip --titles {longest.index}")
+        else:
+            notify.say("Free some space and run disc-rip again.")
         return 1
 
     if args.dry_run:
@@ -302,6 +318,16 @@ def _title_key(title):
         source, segments, name = (title.source_file, title.segment_map,
                                   title.output_name)
     return f"{source}|{segments}" if (source or segments) else name
+
+
+def _source(title):
+    return title.source_file or _title_key(title)
+
+
+def _describe(title):
+    return (f"title {title.index:<3} {title.duration:>8}  "
+            f"{title.chapters or 'no':>3} chapters  "
+            f"{notify.human_bytes(title.size_bytes):>8}  {title.source_file}").rstrip()
 
 
 def _merge_titles(previous, candidates):

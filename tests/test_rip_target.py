@@ -52,35 +52,30 @@ def test_without_a_slug_the_mounted_disc_is_ripped(rip):
     assert ripped == [[FIRST, SECOND]]
 
 
-def test_a_playlist_is_recorded_for_a_disc_not_in_the_drive(rip):
+def test_titles_are_recorded_for_a_disc_not_in_the_drive(rip):
     """A held decoy disc has been ejected; the choice must outlive that."""
-    manifest.save(manifest.new("men-in-black-f1bb84", "fp-decoy", "MEN_IN_BLACK", "bluray"))
+    data = manifest.new("men-in-black-f1bb84", "fp-decoy", "MEN_IN_BLACK", "bluray")
+    data["titles"] = [{"index": 4, "duration": "1:38:00", "seconds": 5880, "chapters": 28,
+                       "size_bytes": 30 * 1000**3, "source_file": "00800.mpls",
+                       "segment_map": "7", "output_name": "Men in Black-04.mkv"}]
+    manifest.save(data)
 
-    code, ripped = rip("men-in-black-f1bb84", "--playlist", "00800.mpls")
+    code, ripped = rip("men-in-black-f1bb84", "--titles", "00800.mpls")
 
     assert code == 0
     assert ripped == []
-    assert manifest.overrides_load()["fp-decoy"]["playlist"] == "00800.mpls"
+    assert manifest.overrides_load()["fp-decoy"]["titles"] == ["00800.mpls"]
 
 
-def test_a_playlist_for_the_disc_in_the_drive_rips_it(rip):
-    slug = slug_of(SECOND)
-    manifest.save(manifest.new(slug, "fp-MEN_IN_BLACK_II", "MEN_IN_BLACK_II", "bluray"))
+def test_titles_for_the_disc_in_the_drive_need_no_slug(rip):
+    code, ripped = rip("--titles", "1")
 
-    code, ripped = rip(slug, "--playlist", "00800.mpls")
-
-    assert ripped == [[SECOND]]
-    assert manifest.overrides_load()["fp-MEN_IN_BLACK_II"]["playlist"] == "00800.mpls"
+    assert ripped == [[FIRST, SECOND]]
 
 
-def test_a_playlist_needs_a_slug(rip):
-    with pytest.raises(SystemExit):
-        rip("--playlist", "00800.mpls")
-
-
-def test_a_playlist_for_an_unknown_disc_is_refused(rip):
+def test_titles_for_an_unknown_disc_are_refused(rip):
 
     with pytest.raises(SystemExit):
-        rip("men-in-blak-typo", "--playlist", "00800.mpls")
+        rip("men-in-blak-typo", "--titles", "00800.mpls")
 
     assert manifest.overrides_load() == {}

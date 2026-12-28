@@ -3,7 +3,7 @@
 manifest.json in each disc folder records the stage and the titles of the
 disc. The ledger, ledger.jsonl in the queue root, records each disc by its
 fingerprint, and stays after disc-cleanup deletes the disc folder.
-overrides.json in the queue root records the playlist to rip for a disc.
+overrides.json in the queue root records the titles to rip for a disc.
 """
 
 import json
@@ -155,9 +155,9 @@ def overrides_load():
         return {}
 
 
-def overrides_set(fingerprint, playlist, note=""):
+def overrides_set(fingerprint, titles, note=""):
     data = overrides_load()
-    data[fingerprint] = {"playlist": playlist, "note": note, "recorded": now()}
+    data[fingerprint] = {"titles": titles, "note": note, "recorded": now()}
     config.ensure_root()
     jsonfile.write(config.OVERRIDES, data)
     return data

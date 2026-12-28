@@ -3,6 +3,13 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
+## Rip one copy of a title that a disc lists more than once
+
+A disc can list its feature two or three times, as copies of the same video
+segment. `disc-rip` rips each copy, unless you choose the titles with
+`--titles`. It can keep one copy by itself. The copies can have different
+chapters and audio tracks, so first decide which copy to keep.
+
 ## Eject a disc after the session ends
 
 A `disc-run` session tries a failed eject again on each pass. If the session
@@ -26,14 +33,6 @@ retryable hold can also come from `disc-identify`, when the agent is not
 available, or from `disc-ship`, when the NAS is not mounted. `held_stage`
 records the stage. The code shows this problem. Nobody has seen it in
 operation.
-
-## Rip a list of titles
-
-`disc-rip` takes a comma-separated list of titles, and rips only those titles.
-`--playlist` takes one playlist. When a disc lists its feature more than once,
-one playlist rips the feature but not the extras. MakeMKV can give a title a
-different number in the next scan, and a DVD title has no playlist, so decide
-how the list names a title.
 
 ## CONTRIBUTING
 
