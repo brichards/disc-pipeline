@@ -102,12 +102,20 @@ cp video_transcoding/transcode-video.rb more-video-transcoding/hevc-transcode.rb
 
 If you installed `video_transcoding` as a gem before, run `gem uninstall video_transcoding`. This removes the older commands that the gem put on your `PATH`.
 
-Two environment variables set the locations:
+Three environment variables change the defaults:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DISC_PIPELINE_ROOT` | `~/Movies/Rips` | The work folder of the pipeline, for ripped discs. |
 | `DISC_PIPELINE_NAS` | `/Volumes/Media` | Your media library. Movies ship to `Movies/` in it. |
+| `DISC_PIPELINE_TITLES` | `all` | The [titles to rip](docs/disc-rip.md#title-choices) from each disc: `all`, `feature`, or `extras`. |
+
+The watcher uses the value of `DISC_PIPELINE_TITLES` from its install. To change it, run `disc-watch --install` again:
+
+```
+export DISC_PIPELINE_TITLES=feature
+disc-watch --install
+```
 
 You can change other settings in `discpipe/config.py`.
 

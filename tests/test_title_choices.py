@@ -1,8 +1,11 @@
 """disc-rip --titles feature or extras, for a disc whose titles you do not know."""
 
+import plistlib
+import subprocess
+
 import pytest
 
-from discpipe import triage
+from discpipe import config, triage
 
 
 def record(index, seconds, segment_map, chapters=0, audio=1):
@@ -42,3 +45,24 @@ def test_neither_of_two_cuts_is_called_the_feature_or_an_extra(choice, expected)
 @pytest.mark.parametrize("choice, expected", [("feature", []), ("extras", [GAG_REEL])])
 def test_a_disc_of_only_extras_has_no_feature(choice, expected):
     assert ripped([NOTICE, GAG_REEL], choice) == expected
+
+
+def test_a_setting_with_a_typo_stops_the_rip(monkeypatch):
+    monkeypatch.setattr(config, "TITLES", "features")
+
+    with pytest.raises(EnvironmentError, match="DISC_PIPELINE_TITLES is 'features'"):
+        config.check_environment()
+
+
+def test_the_watcher_gives_the_setting_to_each_disc(script, root, monkeypatch, tmp_path):
+    """launchd does not give a job the variables of your shell."""
+    watch = script("disc-watch")
+    monkeypatch.setattr(watch, "PLIST", tmp_path / "agent.plist")
+    monkeypatch.setattr(watch.config, "TITLES", "extras")
+    monkeypatch.setattr(watch.subprocess, "run",
+                        lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, "", ""))
+
+    watch._install()
+
+    agent = plistlib.loads((tmp_path / "agent.plist").read_bytes())
+    assert agent["EnvironmentVariables"]["DISC_PIPELINE_TITLES"] == "extras"

@@ -167,6 +167,28 @@ def test_a_retry_keeps_the_choice(rip, choice, ripped):
     assert rip.ripped == ripped
 
 
+def test_the_setting_applies_to_a_disc_with_no_recorded_choice(rip, monkeypatch):
+    monkeypatch.setattr(rip.config, "TITLES", "feature")
+    rip.titles = [FEATURE, EXTRA]
+    rip.space = 200 * GB
+
+    run(rip)
+
+    assert rip.ripped == [0]
+
+
+def test_a_recorded_choice_overrides_the_setting(rip, monkeypatch):
+    monkeypatch.setattr(rip.config, "TITLES", "feature")
+    rip.titles = [FEATURE, EXTRA]
+    rip.space = 0
+    run(rip, titles="extras")
+    rip.space = 200 * GB
+
+    run(rip)
+
+    assert rip.ripped == [2]
+
+
 def test_a_new_choice_replaces_the_recorded_one(rip):
     rip.titles = [FEATURE, EXTRA]
     rip.space = 0

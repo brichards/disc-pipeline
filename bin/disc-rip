@@ -3,6 +3,7 @@
 
 --titles feature rips only the feature, and --titles extras rips only the extras.
 If more than one title can be the feature, "feature" holds the disc until you choose.
+DISC_PIPELINE_TITLES sets the default for each disc.
 disc-identify names the titles after the rip.
 
 disc-rip skips a title with no audio, for example a copyright notice. If a
@@ -170,7 +171,8 @@ def _run(args, discs):
     if args.titles:
         choice = _choose_titles(data, args)
     else:
-        choice = manifest.overrides_load().get(fingerprint, {}).get("titles") or "all"
+        recorded = manifest.overrides_load().get(fingerprint, {}).get("titles")
+        choice = recorded or config.TITLES
     if choice not in config.TITLE_CHOICES:
         missing = set(choice) - {_source(t) for t in candidates}
         if missing:

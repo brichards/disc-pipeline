@@ -21,6 +21,7 @@ MAKEMKVCON = Path("/Applications/MakeMKV.app/Contents/MacOS/makemkvcon")
 MIN_TITLE_LENGTH = 240
 
 TITLE_CHOICES = ("all", "feature", "extras")
+TITLES = os.environ.get("DISC_PIPELINE_TITLES", "all")
 
 SPACE_HEADROOM_BYTES = 10 * 1000**3
 
@@ -49,6 +50,10 @@ def check_environment():
         have = ".".join(str(n) for n in sys.version_info[:3])
         want = ".".join(str(n) for n in MIN_PYTHON)
         problems.append(f"Python {want}+ required, running {have} ({sys.executable})")
+
+    if TITLES not in TITLE_CHOICES:
+        problems.append(f"DISC_PIPELINE_TITLES is {TITLES!r}, "
+                        f"not one of: {', '.join(TITLE_CHOICES)}")
 
     if not MAKEMKVCON.exists():
         problems.append(f"makemkvcon not found at {MAKEMKVCON}")

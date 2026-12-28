@@ -10,7 +10,7 @@ disc-watch            # run one check by hand
 
 | Flag | Effect |
 | --- | --- |
-| `--install` | Write the LaunchAgent to `~/Library/LaunchAgents`, and load it. Run it again if your `PATH` or the install location changes |
+| `--install` | Write the LaunchAgent to `~/Library/LaunchAgents`, and load it. Run it again if your `PATH`, `DISC_PIPELINE_TITLES`, or the install location changes |
 | `--uninstall` | Unload and remove the LaunchAgent |
 | `--status` | Show whether the LaunchAgent is loaded |
 
