@@ -2,6 +2,7 @@
 
 import plistlib
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -54,10 +55,11 @@ def test_a_setting_with_a_typo_stops_the_rip(monkeypatch):
         config.check_environment()
 
 
-def test_the_watcher_gives_the_setting_to_each_disc(script, root, monkeypatch, tmp_path):
+def test_the_watcher_gets_each_setting(script, root, monkeypatch, tmp_path):
     """launchd does not give a job the variables of your shell."""
     watch = script("disc-watch")
     monkeypatch.setattr(watch, "PLIST", tmp_path / "agent.plist")
+    monkeypatch.setattr(watch.config, "NAS_ROOT", Path("/Volumes/Library"))
     monkeypatch.setattr(watch.config, "TITLES", "extras")
     monkeypatch.setattr(watch.subprocess, "run",
                         lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, "", ""))
@@ -65,4 +67,7 @@ def test_the_watcher_gives_the_setting_to_each_disc(script, root, monkeypatch, t
     watch._install()
 
     agent = plistlib.loads((tmp_path / "agent.plist").read_bytes())
-    assert agent["EnvironmentVariables"]["DISC_PIPELINE_TITLES"] == "extras"
+    settings = agent["EnvironmentVariables"]
+    assert settings["DISC_PIPELINE_ROOT"] == str(root)
+    assert settings["DISC_PIPELINE_NAS"] == "/Volumes/Library"
+    assert settings["DISC_PIPELINE_TITLES"] == "extras"

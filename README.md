@@ -110,7 +110,7 @@ Three environment variables change the defaults:
 | `DISC_PIPELINE_NAS` | `/Volumes/Media` | Your media library. Movies ship to `Movies/` in it. |
 | `DISC_PIPELINE_TITLES` | `all` | The [titles to rip](docs/disc-rip.md#title-choices) from each disc: `all`, `feature`, or `extras`. |
 
-The watcher uses the value of `DISC_PIPELINE_TITLES` from its install. To change it, run `disc-watch --install` again:
+The watcher uses the values from its install. After you change a variable, run `disc-watch --install` again:
 
 ```
 export DISC_PIPELINE_TITLES=feature
