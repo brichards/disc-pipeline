@@ -30,7 +30,7 @@ Each command accepts `--help`.
 ```
 ~/Movies/Rips/
 ├── ledger.jsonl              # a record of each disc that the pipeline processed
-├── overrides.json            # the playlist to rip, for each disc with a recorded choice
+├── overrides.json            # the titles to rip, for each disc with a recorded choice
 ├── watch.log                 # one log for all discs
 └── sample-movie-f49b43/      # one ripped disc
     ├── manifest.json         # the state of this disc

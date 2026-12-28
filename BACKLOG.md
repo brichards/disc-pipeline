@@ -27,14 +27,6 @@ available, or from `disc-ship`, when the NAS is not mounted. `held_stage`
 records the stage. The code shows this problem. Nobody has seen it in
 operation.
 
-## Rip a list of titles
-
-`disc-rip` takes a comma-separated list of titles, and rips only those titles.
-`--playlist` takes one playlist. When a disc lists its feature more than once,
-one playlist rips the feature but not the extras. MakeMKV can give a title a
-different number in the next scan, and a DVD title has no playlist, so decide
-how the list names a title.
-
 ## CONTRIBUTING
 
 Covers running the tests and the conventions: one thought per commit, one
