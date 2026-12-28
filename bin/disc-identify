@@ -20,8 +20,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from discpipe import agent, drainer, manifest, notify, plan as planlib, probe
 
 
+EXAMPLES = """Examples:
+  disc-identify sample-movie-f49b43                # write a naming plan
+  disc-identify sample-movie-f49b43 --frames-only  # make the contact sheets, without the agent
+  disc-identify sample-movie-f49b43 --from-log     # write the plan again from the last agent response
+"""
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Identify the files in a rip.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug or disc folder; defaults to the current directory")
     parser.add_argument("--refresh-frames", action="store_true",

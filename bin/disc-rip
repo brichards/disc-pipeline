@@ -17,8 +17,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from discpipe import config, disc, drainer, locks, makemkv, manifest, notify, probe, triage
 
 
+EXAMPLES = """Examples:
+  disc-rip                      # rip the disc in the drive
+  disc-rip sample-movie-f49b43  # rip this disc only, if it is in the drive
+  disc-rip sample-movie-f49b43 --playlist 00800.mpls  # rip only this playlist
+  disc-rip --dry-run            # scan the disc, and rip nothing
+  disc-rip --redo               # rip each title again
+"""
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Rip a disc into the queue.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug; rip only that disc, if it is in the drive")
     parser.add_argument("--disc", type=int, default=0, help="MakeMKV drive index")

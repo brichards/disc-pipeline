@@ -32,8 +32,18 @@ MARK = {
 }
 
 
+EXAMPLES = """Examples:
+  disc-apply sample-movie-f49b43            # review the plan, then apply it
+  disc-apply sample-movie-f49b43 --dry-run  # show the changes, and change nothing
+  disc-apply sample-movie-f49b43 --revert   # put each file back
+"""
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Review and apply a naming plan.")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", default=None,
                         help="queue slug or disc folder; defaults to the current directory")
     parser.add_argument("--yes", action="store_true",

@@ -3,6 +3,7 @@
 import ast
 import importlib
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -32,9 +33,8 @@ def accepted_flags(command):
     result = subprocess.run([sys.executable, str(BIN / command), "--help"],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
-    return {word.strip(",")
-            for word in result.stdout.split()
-            if word.startswith("--")}
+    usage = result.stdout.split("\n\n")[0]
+    return set(re.findall(r"--[a-z-]+", usage))
 
 
 def chained_calls():
