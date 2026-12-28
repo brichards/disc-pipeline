@@ -148,3 +148,21 @@ def test_disc_ship_never_takes_staging_for_the_movie(script, tmp_path):
     feature.write_bytes(b"complete")
 
     assert ship._source(tmp_path) == feature
+
+
+FILM = {"path": Path("Film (1997).mkv")}
+CUT = {"path": Path("Film (1997) {edition-Unrated}.mkv")}
+GAG_REEL = {"path": Path("Gag Reel-other.mkv")}
+
+
+@pytest.mark.parametrize("features, extras, folder", [
+    ([FILM], [], None),
+    ([FILM], [GAG_REEL], "Film (1997)"),
+    ([FILM, CUT], [], "Film (1997)"),
+    ([], [GAG_REEL], "Film (1997)"),
+])
+def test_only_a_lone_feature_ships_with_no_movie_folder(script, features, extras, folder):
+    stage = script("disc-transcode")
+    plan = {"title": "Film", "year": 1997}
+
+    assert stage._movie_folder(features, extras, plan, "film-abc123") == folder
