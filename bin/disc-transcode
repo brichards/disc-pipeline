@@ -54,7 +54,8 @@ def main():
 
     features = [k for k in keepers if k["action"] == planlib.FEATURE]
     extras = [k for k in keepers if k["action"] != planlib.FEATURE]
-    folder = _movie_folder(features, extras, plan, name)
+    folder = (manifest.load(slug).get("movie_folder")
+              or _movie_folder(features, extras, plan, name))
     out_root = work_dir / "transcoded"
     out_dir = out_root / folder if folder else out_root
 

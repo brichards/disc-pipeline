@@ -16,5 +16,5 @@ disc-watch            # run one check by hand
 
 Notes:
 
-- A disc that is already in the ledger is ejected.
+- A disc with nothing left to rip is ejected. A disc whose first rip is still in the queue is also ejected. See [Second rip](disc-rip.md#second-rip).
 - If a session is already open, the session finds the disc on its next pass.

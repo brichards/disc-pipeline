@@ -1,6 +1,6 @@
 # disc-rip
 
-Scan the disc in the drive, rip each title over the minimum length, and eject the disc. A disc that is already in the ledger is skipped. A [decoy disc](#decoy-discs) is held for review.
+Scan the disc in the drive, rip each title over the minimum length, and eject the disc. A disc with nothing left to rip is skipped. A [decoy disc](#decoy-discs) is held for review.
 
 ```
 disc-rip                      # rip the disc in the drive
@@ -46,6 +46,27 @@ Notes:
 | `0,2` or `00800.mpls` | The titles in a comma-separated list. The list names each title by its number or its playlist |
 
 `all`, `feature`, and `extras` skip each title with no audio and each copy. If no title is left, the disc is held for review. A [decoy disc](#decoy-discs) is always held, unless you choose its playlist.
+
+## Second rip
+
+The ledger records a rip of only the feature or only the extras. Insert the disc again to rip the rest:
+
+| Already ripped | Choice now | Result |
+| --- | --- | --- |
+| `feature` | `extras` or `all` | Rips the extras |
+| `extras` | `feature` or `all` | Rips the feature |
+| `feature` or `extras` | The same choice | Ejects the disc |
+| `all`, or a list of titles | Any | Ejects the disc |
+
+The choice is the one recorded for the disc, or else `DISC_PIPELINE_TITLES`. To change it for one disc, record the new choice before you insert the disc:
+
+```
+disc-rip sample-movie-f49b43 --titles extras
+```
+
+- The first rip must be out of the queue. If it is not, the disc is ejected. Finish the first rip with `disc-cleanup`, then insert the disc again. `disc-cleanup` does not offer a 4K source, so move that file out of `raw/` first.
+- The output of the second rip goes into the movie folder of the first rip in the media library.
+- A disc that was ripped before the ledger recorded this counts as `all`.
 
 ## Decoy discs
 

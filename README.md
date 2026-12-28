@@ -129,7 +129,7 @@ Install the watcher one time. It is a macOS LaunchAgent that runs only when a vo
 disc-watch --install
 ```
 
-Insert a disc. The watcher starts a `disc-run --watch` session. The session moves the disc through each stage until something needs you, and ejects the disc after its rip. A disc that was already ripped is ejected at once.
+Insert a disc. The watcher starts a `disc-run --watch` session. The session moves the disc through each stage until something needs you, and ejects the disc after its rip. A disc with nothing left to rip is ejected at once.
 
 The session polls every 30 seconds, and starts each stage when the resource for that stage is free. It keeps the Mac awake, and stops when nothing is left to do. A failure posts a macOS notification. To start a session with no disc:
 
