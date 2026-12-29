@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from discpipe import agent, drainer, locks, manifest, notify, plan as planlib, probe
+from discpipe import agent, drainer, evidence, locks, manifest, notify, plan as planlib
 
 
 EXAMPLES = """Examples:
@@ -70,38 +70,14 @@ def main():
 
 
 def _identify(args, files, name, slug, media_dir, work_dir):
-    frames_dir = work_dir / "frames"
+    frames_dir = evidence.frames_dir(work_dir)
     scratch_dir = work_dir / "scratch"
-    work_dir.mkdir(parents=True, exist_ok=True)
     scratch_dir.mkdir(exist_ok=True)
     notify.say(f"{name}: {len(files)} file(s)")
     locks.report(locks.AGENT, slug, "Making contact sheets")
 
-    inventory = []
-    for index, path in enumerate(files, 1):
-        info = probe.ffprobe(path)
-        if not info:
-            notify.say(f"  [{index}/{len(files)}] {path.name}: unreadable, skipping")
-            continue
-
-        head = frames_dir / f"{path.stem}--head.png"
-        if args.refresh_frames or not head.exists():
-            info["sheets"] = probe.contact_sheets(path, info["seconds"], frames_dir)
-        else:
-            info["sheets"] = {
-                "head": head.name,
-                "scan": f"{path.stem}--scan.png",
-            }
-        inventory.append(info)
-        notify.say(
-            f"  [{index}/{len(files)}] {path.name}  {info['duration']}  "
-            f"{info['width']}x{info['height']}  "
-            f"{info['audio_tracks']}a/{info['subtitle_tracks']}s"
-        )
-
-    inventory_file = work_dir / "inventory.json"
-    inventory_file.write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
-    notify.say(f"Inventory: {inventory_file}")
+    inventory = evidence.gather(files, work_dir, refresh=args.refresh_frames)
+    notify.say(f"Inventory: {evidence.inventory_path(work_dir)}")
 
     if args.frames_only:
         notify.say(f"Sheets: {frames_dir}")
@@ -110,7 +86,7 @@ def _identify(args, files, name, slug, media_dir, work_dir):
     notify.say("Identifying (this takes a few minutes)...")
     locks.report(locks.AGENT, slug, "Identifying the titles")
     prompt = agent.build_prompt(
-        name, media_dir, work_dir, inventory_file, frames_dir, scratch_dir
+        name, media_dir, evidence.inventory_path(work_dir), frames_dir, scratch_dir
     )
     plan, raw, failure = agent.run(
         prompt,

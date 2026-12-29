@@ -98,7 +98,7 @@ def available():
     return shutil.which("claude") is not None
 
 
-def build_prompt(name, media_dir, work_dir, inventory_file, frames_dir, scratch_dir):
+def build_prompt(name, media_dir, inventory_file, frames_dir, scratch_dir):
     return f"""Invoke the plex-media-namer skill, then identify every file in this rip.
 
 Rip directory: {media_dir}
