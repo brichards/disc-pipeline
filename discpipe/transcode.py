@@ -10,12 +10,17 @@ import re
 import shutil
 from pathlib import Path
 
-from . import proc, ship
+from . import probe, proc, ship
 
 SD_HD = "transcode-video.rb"
 UHD = "hevc-transcode.rb"
 
 COMMON_ARGS = ["--add-subtitle", "all"]
+
+# transcode-video.rb does not deinterlace by default. With comb-detect, decomb
+# changes only the frames that have combing.
+DEINTERLACE_ARGS = ["--extra", "comb-detect", "--extra", "decomb"]
+COMBED_MINIMUM = 0.02
 
 # The transcoders run HandBrakeCLI. Without it, they fail on each file, not at
 # the start.
@@ -67,6 +72,14 @@ def adopt_encoded(source, out_dir, staging):
 
 def route(height):
     return UHD if (height or 0) > 1080 else SD_HD
+
+
+def deinterlace_args(source, info):
+    """A 4K disc cannot have interlaced video."""
+    if route(info["height"]) == UHD:
+        return []
+    share = probe.combed(source, info["seconds"])
+    return DEINTERLACE_ARGS if share >= COMBED_MINIMUM else []
 
 
 def missing_tools(script):
