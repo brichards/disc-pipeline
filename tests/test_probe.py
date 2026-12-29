@@ -71,3 +71,28 @@ def test_ffprobe_reports_the_runtime_both_ways(monkeypatch, tmp_path):
 
     assert info["seconds"] == 5875.27
     assert info["duration"] == "1:37:55"
+
+
+def idet(*samples):
+    """Give the output of the idet filter for each sample, as ffmpeg prints it."""
+    left = list(samples)
+
+    def run(argv, **kwargs):
+        text = "".join(
+            f"[idet] Multi frame detection: TFF:{t:6} BFF:{b:6} Progressive:{p:6} "
+            f"Undetermined:     0\n" for t, b, p in ((0, 0, 0), left.pop(0)))
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr=text)
+    return run
+
+
+def test_combing_in_one_part_of_a_title_is_found(monkeypatch, tmp_path):
+    monkeypatch.setattr(probe.subprocess, "run", idet(
+        (0, 0, 200), (0, 0, 200), (150, 50, 0), (0, 0, 200), (0, 0, 200)))
+
+    assert probe.combed(tmp_path / "a.mkv", 6000) == 0.2
+
+
+def test_a_title_that_ffmpeg_cannot_sample_has_no_combing(monkeypatch, tmp_path):
+    monkeypatch.setattr(probe.subprocess, "run", idet(*[(0, 0, 0)] * 5))
+
+    assert probe.combed(tmp_path / "a.mkv", 6000) == 0

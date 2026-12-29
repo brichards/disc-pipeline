@@ -19,6 +19,7 @@ def fake_transcoder(monkeypatch, exit_code=0, writes=b"complete"):
 
     def stream(command, on_line=None, cwd=None):
         seen["cwd"] = Path(cwd)
+        seen["command"] = command
         out = Path(cwd) / (Path(command[1]).stem + ".mkv")
         if out.exists():
             return 1
@@ -128,7 +129,7 @@ def test_disc_transcode_runs_the_transcoder_in_staging(monkeypatch, script, tmp_
     source.write_bytes(b"source")
     out_dir = tmp_path / "transcoded" / "Film (1997)"
     item = {"file": "Film-00.mkv", "new_name": "Film (1997).mkv"}
-    todo = [({"item": item}, source, "transcode-video.rb", {"height": 1080})]
+    todo = [({"item": item}, source, "transcode-video.rb", {"height": 1080, "seconds": 0})]
 
     failures = stage._transcode_all(todo, out_dir, {"items": [item]}, tmp_path,
                                     Namespace(quiet=True))
@@ -136,6 +137,25 @@ def test_disc_transcode_runs_the_transcoder_in_staging(monkeypatch, script, tmp_
     assert failures == 0
     assert (out_dir / "Film (1997).mkv").read_bytes() == b"complete"
     assert seen["cwd"] == transcode.staging_for(tmp_path)
+
+
+@pytest.mark.parametrize("height, share, deinterlaced", [
+    (480, 1.0, True), (1080, 0.05, True), (1080, 0.0, False), (2160, 1.0, False)])
+def test_only_an_interlaced_title_is_deinterlaced(monkeypatch, script, tmp_path,
+                                                  height, share, deinterlaced):
+    stage = script("disc-transcode")
+    seen = fake_transcoder(monkeypatch)
+    monkeypatch.setattr(transcode.probe, "combed", lambda path, seconds: share)
+    source = tmp_path / "Film (1997).mkv"
+    source.write_bytes(b"source")
+    item = {"file": "a.mkv", "new_name": source.name}
+    info = {"height": height, "seconds": 6000}
+
+    stage._transcode_all([({"item": item}, source, transcode.route(height), info)],
+                         tmp_path / "transcoded", {"items": [item]}, tmp_path,
+                         Namespace(quiet=True))
+
+    assert ("decomb" in seen["command"]) is deinterlaced
 
 
 def test_disc_ship_never_takes_staging_for_the_movie(script, tmp_path):

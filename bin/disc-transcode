@@ -2,7 +2,8 @@
 """Transcode the titles that the review kept, into transcoded/.
 
 transcode-video.rb encodes a title of 1080p or less, and hevc-transcode.rb
-encodes a title above 1080p. Each output keeps all subtitle tracks.
+encodes a title above 1080p. Each output keeps all subtitle tracks. An
+interlaced title is deinterlaced.
 
 The output has the shape that disc-ship copies: a bare file for a lone feature,
 or a movie folder for any other output. Each file has its own
@@ -170,8 +171,11 @@ def _transcode_all(todo, out_dir, plan, work_dir, args):
         step = f"Transcoding file {index} of {len(todo)}"
         locks.report(locks.CPU, slug, step)
 
+        extra = transcode.deinterlace_args(source, info)
+        if extra:
+            notify.say("      interlaced -- removing the combing")
         code, destination = transcode.run(
-            source, out_dir, script, transcode.staging_for(work_dir),
+            source, out_dir, script, transcode.staging_for(work_dir), extra,
             on_line=lambda line, step=step: _progress(line, slug, step, args.quiet),
         )
         elapsed = int(time.time() - started)

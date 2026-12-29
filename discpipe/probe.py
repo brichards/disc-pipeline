@@ -5,6 +5,7 @@ to read the runtime, the size or the height of a file.
 """
 
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -16,6 +17,9 @@ HEAD_GRID = "5x5"
 HEAD_WINDOW = 75.0
 SCAN_FRAMES = 16
 SCAN_GRID = "4x4"
+
+COMB_POINTS = (0.1, 0.3, 0.5, 0.7, 0.9)
+COMB_FRAMES = 200
 
 THUMB_W = 320
 THUMB_H = 180
@@ -65,6 +69,31 @@ def ffprobe(path):
         "subtitle_tracks": len(subs),
         "size_bytes": path.stat().st_size,
     }
+
+
+_IDET = re.compile(r"Multi frame detection: TFF: *(\d+) BFF: *(\d+) Progressive: *(\d+)")
+
+
+def combed(path, seconds):
+    """Give the share of combed frames, from 0 to 1, in samples across the runtime.
+
+    The flags of the video stream are not reliable. An interlaced DVD title can
+    have the flag of a progressive one.
+    """
+    interlaced = progressive = 0
+    for point in COMB_POINTS:
+        result = subprocess.run(
+            ["ffmpeg", "-nostdin", "-hide_banner", "-ss", f"{seconds * point:.2f}",
+             "-i", str(path), "-map", "0:v:0", "-frames:v", str(COMB_FRAMES),
+             "-vf", "idet", "-f", "null", "-"],
+            capture_output=True, text=True, errors="replace", check=False)
+        found = _IDET.findall(result.stderr)
+        if found:
+            top, bottom, clean = map(int, found[-1])
+            interlaced += top + bottom
+            progressive += clean
+    total = interlaced + progressive
+    return interlaced / total if total else 0.0
 
 
 def _ffmpeg(args, out):
