@@ -1,28 +1,35 @@
 #!/usr/bin/env python3
-"""Show the stage, progress, and next command or hold reason of each disc.
+"""Show the active step, or the next command, of each disc.
 
-A log shows what happened. disc-status shows what needs you now. It also shows
-the space available in the queue root, as Finder counts it. It changes nothing
-and starts nothing.
+disc-status groups the discs: running, needs you, waiting, and done. It also
+shows the space available in the queue root, as Finder counts it. It changes
+nothing and starts nothing.
 """
 
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from discpipe import config, disc, manifest, notify, plan as planlib
+from discpipe import config, disc, locks, manifest, notify, plan as planlib
+
+RUNNING = "running"
+NEEDS_YOU = "needs you"
+WAITING = "waiting"
+DONE = "done"
+GROUPS = (RUNNING, NEEDS_YOU, WAITING, DONE)
 
 NEXT = {
-    manifest.QUEUED: ("waiting to rip", "disc-rip"),
-    manifest.RIPPED: ("ready to identify", "disc-identify {t}"),
-    manifest.IDENTIFIED: ("NEEDS YOU -- review the names", "disc-apply {t}"),
-    manifest.APPLIED: ("ready to transcode", "disc-transcode {t}"),
-    manifest.TRANSCODED: ("ready to ship", "disc-ship {t}"),
-    manifest.SHIPPED: ("NEEDS YOU -- retention", "disc-cleanup"),
-    manifest.DONE: ("done", ""),
+    manifest.QUEUED: (WAITING, "Ready to rip", "disc-rip"),
+    manifest.RIPPED: (WAITING, "Ready to identify", "disc-identify"),
+    manifest.IDENTIFIED: (NEEDS_YOU, "Review the names", "disc-apply"),
+    manifest.APPLIED: (WAITING, "Ready to transcode", "disc-transcode"),
+    manifest.TRANSCODED: (WAITING, "Ready to ship", "disc-ship"),
+    manifest.SHIPPED: (NEEDS_YOU, "Shipped. Choose the files to keep", "disc-cleanup"),
+    manifest.DONE: (DONE, "Done", ""),
 }
 
 
@@ -45,79 +52,102 @@ def main():
         print(json.dumps(rows, indent=2))
         return 0
 
-    available = disc.available_bytes(config.ROOT)
-    notify.say(f"\n{config.ROOT}    {notify.human_bytes(available)} available")
-
-    if not rows:
-        notify.say("\n  Queue is empty.")
-        return 0
-
-    notify.say("")
-    width = max(len(r["name"]) for r in rows)
-    for row in rows:
-        flag = "!" if row["needs_you"] else " "
-        notify.say(f" {flag} {row['name']:<{width}}  {row['state']:<10} {row['detail']}")
-        if row["command"]:
-            notify.say(f"   {'':<{width}}  -> {row['command']}")
-
-    waiting = [r for r in rows if r["needs_you"]]
-    if waiting:
-        notify.say(f"\n{len(waiting)} disc(s) waiting on you.")
+    _show(rows)
     return 0
 
 
+def _show(rows):
+    available = disc.available_bytes(config.ROOT)
+    root = str(config.ROOT).replace(str(Path.home()), "~", 1)
+    notify.say(f"\n{root}    {notify.human_bytes(available)} available")
+    if not rows:
+        notify.say("\nThe queue is empty.")
+
+    for group in GROUPS:
+        members = [r for r in rows if r["group"] == group]
+        if members:
+            notify.say(f"\n{group.upper()}")
+        for row in members:
+            notify.say(f"  {row['name']}")
+            for line in row["details"]:
+                notify.say(f"    {line}")
+            if row["command"]:
+                notify.say(f"    {row['command']}")
+
+
 def _rows():
-    rows = []
-    for path in manifest.queue_dirs():
-        row = _queue_row(path)
-        if row:
-            rows.append(row)
-    return rows
+    active = locks.active_steps()
+    session = locks.holder(locks.SESSION) is not None
+    rows = [_queue_row(path, active, session) for path in manifest.queue_dirs()]
+    return [row for row in rows if row]
 
 
-def _queue_row(path):
+def _queue_row(path, active, session):
     data = manifest.find(path.name)
     if data is None:
         return None
 
     state = data.get("state", "?")
-    detail, command = NEXT.get(state, ("", ""))
-    needs_you = state in (manifest.IDENTIFIED, manifest.SHIPPED)
-
-    if state == manifest.HELD:
-        detail = data.get("held_reason", "held")
-        retryable = data.get("held_retryable")
-        if retryable or not (path / "plan.json").exists():
-            detail += "  [re-run to retry]"
-            command = "disc-rip"
-        else:
-            needs_you = True
-            command = "disc-apply {t}" if data.get("held_stage") == "apply" else ""
+    step = active.get(path.name)
+    if step:
+        group, details, command = RUNNING, [_step(step)], ""
+    elif state == manifest.HELD:
+        group, details, command = _hold(path, data, session)
     else:
-        detail = _progress(path, data, state) or detail
-
-    if planlib.path_for(path).exists():
-        try:
-            if planlib.load(path).get("auto_applied"):
-                detail = f"{detail}  [auto-named, unreviewed]"
-        except SystemExit:
-            pass
-
-    rip = data.get("rip", {})
-    if rip.get("suspect"):
-        if rip.get("verified"):
-            detail = f"{detail}  [read errors, verified clean]"
-        else:
-            detail = f"{detail}  [SUSPECT: unverified read errors]"
-            needs_you = True
+        group, detail, command = _next(data, state)
+        details = [detail, _progress(path, data, state)]
 
     return {
         "name": path.name,
         "state": state,
-        "detail": detail,
-        "command": command.format(t=path.name) if command else "",
-        "needs_you": needs_you,
+        "group": group,
+        "details": [d for d in (*details, *_notes(path, data)) if d],
+        "command": f"{command} {path.name}" if command else "",
     }
+
+
+def _next(data, state):
+    rip = data.get("rip", {})
+    if state == manifest.RIPPED and rip.get("suspect") and not rip.get("verified"):
+        return WAITING, "Ready to check for damage", "disc-verify"
+    return NEXT.get(state, (WAITING, state, ""))
+
+
+def _step(record):
+    parts = [record["step"]]
+    if record.get("percent") is not None:
+        parts.append(f"{record['percent']}%")
+    minutes = int(time.time() - record["since"]) // 60
+    hours, minutes = divmod(minutes, 60)
+    parts.append((f"{hours} h {minutes} min" if hours else f"{minutes} min") + " so far")
+    return ", ".join(parts)
+
+
+def _hold(path, data, session):
+    reason = f"Held: {data.get('held_reason') or 'no reason recorded'}"
+    stage = data.get("held_stage")
+    if not stage and not planlib.path_for(path).exists():
+        stage = "rip"
+    command = f"disc-{stage}" if stage else ""
+    if not data.get("held_retryable"):
+        return NEEDS_YOU, [reason], command
+    retry = "The session tries again every 10 minutes" if session else ""
+    return WAITING, [reason, retry], command
+
+
+def _notes(path, data):
+    notes = []
+    if planlib.path_for(path).exists():
+        try:
+            if planlib.load(path).get("auto_applied"):
+                notes.append("Named automatically, not reviewed")
+        except SystemExit:
+            pass
+    rip = data.get("rip", {})
+    if rip.get("suspect"):
+        notes.append("Read errors, but the files are not damaged" if rip.get("verified")
+                     else "Read errors, not checked for damage yet")
+    return notes
 
 
 def _progress(path, data, state):

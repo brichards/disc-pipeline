@@ -142,13 +142,18 @@ To see the progress of the pipeline, run `disc-status`:
 ```
 ~/Movies/Rips    150.2 GB available
 
-   sample-movie-f49b43   applied    4/10 transcoded
-                         -> disc-transcode sample-movie-f49b43
- ! another-movie-a91c4f  identified 20 file(s) proposed
-                         -> disc-apply another-movie-a91c4f
+RUNNING
+  sample-movie-f49b43
+    Transcoding file 5 of 10, 34%, 2 h 12 min so far
+
+NEEDS YOU
+  another-movie-a91c4f
+    Review the names
+    20 file(s) proposed
+    disc-apply another-movie-a91c4f
 ```
 
-A `!` marks each disc that needs you.
+See [disc-status](docs/disc-status.md).
 
 You can also follow the progress in the shared log file:
 

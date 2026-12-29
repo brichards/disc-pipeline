@@ -3,20 +3,6 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
-## Overhaul the output of disc-status
-
-`disc-status` shows only the last result that a stage saved. During a rip or a
-transcode, a disc still shows its old state, such as a hold for space.
-
-- Show the step that is running on a disc, and for how long. A step counts as
-  running only while its process holds its lock. Show a percentage if MakeMKV
-  and HandBrake report one.
-- Group the discs: running, needs you, and waiting. Hide an empty group.
-- Put each fact on its own line, with a fixed indent.
-- Show the correct retry command. Each retryable hold now shows `disc-rip`, but
-  the hold can also come from `disc-identify` or `disc-ship`. `held_stage`
-  records the stage.
-
 ## Rip a damaged disc again after disc-verify
 
 When a title does not decode, `disc-verify` tells you to clean the disc, insert
