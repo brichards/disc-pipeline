@@ -23,5 +23,6 @@ Notes:
 - A headless LLM session gets these files. It finds the release of the disc, matches each title to it, and writes `plan.json` and `logs/identify.json`.
 - For each title, the plan proposes an action (`feature`, `extra`, `reject` or `unknown`), a name, a confidence level and the evidence.
 - `--from-log` makes the plan again from `logs/identify.json`, with no new LLM call.
+- Only one disc is identified at a time. If another run is in progress, `disc-identify` stops and changes nothing.
 - If an LLM response is unavailable, the disc is held as retryable.
 - If the run produces an unusable plan, the disc is held for manual review.
