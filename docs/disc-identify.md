@@ -25,4 +25,5 @@ Notes:
 - `--from-log` makes the plan again from `logs/identify.json`, with no new LLM call.
 - Only one disc is identified at a time. If another run is in progress, `disc-identify` stops and changes nothing.
 - If an LLM response is unavailable, the disc is held as retryable.
-- If the run produces an unusable plan, the disc is held for manual review.
+- `disc-identify` checks the format of each plan, and that each file in the plan is in the rip. If the plan is unusable, the disc is held for manual review.
+- The agent gets the naming rules from `discpipe/agent.py`. No Claude Code skill is necessary.

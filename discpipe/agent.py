@@ -1,16 +1,10 @@
-"""Run Claude Code in headless mode to get a naming plan for the ripped titles.
+"""What each agent gets from disc-identify, and what it must return.
 
-disc-identify gives the agent an inventory and contact sheets of the titles.
-The agent returns a plan, and renames nothing.
+The agent gets a prompt, an inventory, and contact sheets of the titles. It
+returns a plan, and renames nothing. claude.py runs Claude Code as the agent.
 """
 
 import dataclasses
-import json
-import re
-import shutil
-import subprocess
-
-DEFAULT_TIMEOUT = 1800
 
 
 @dataclasses.dataclass(frozen=True)
@@ -18,28 +12,6 @@ class Failure:
     message: str
     retryable: bool = False
 
-
-# The claude CLI gives the HTTP status in its envelope when a request got to the
-# API. When a request did not get to the API, the message names the transport.
-RETRYABLE_STATUSES = frozenset({401, 408, 429, 500, 502, 503, 504})
-_UNREACHABLE = re.compile(
-    r"unable to connect|connection (refused|reset|error)"
-    r"|network is unreachable|temporary failure in name resolution",
-    re.IGNORECASE,
-)
-
-# With no allowlist, a headless run stops at a permission prompt that nobody
-# answers. The stage then waits with no end and does not fail.
-ALLOWED_TOOLS = [
-    "Skill",
-    "Read",
-    "Glob",
-    "Grep",
-    "Bash(ffmpeg:*)",
-    "Bash(ffprobe:*)",
-    "WebSearch",
-    "WebFetch",
-]
 
 PLAN_SCHEMA = {
     "type": "object",
@@ -94,12 +66,77 @@ PLAN_SCHEMA = {
 }
 
 
-def available():
-    return shutil.which("claude") is not None
+NAMING_RULES = """How to identify a file:
+
+- Never name a file on duration alone. Duration narrows the candidates. Title
+  cards, subtitle dialogue, and credits confirm them. A wrong name is worse
+  than no name.
+- Look up the specific disc release. blu-ray.com lists the special features of
+  a release with their runtimes, which usually pins each extra. Editions
+  differ: combo packs, 4K, and steelbooks have different extras.
+- Files with the same opening can be alternate versions of one program. Compare
+  their tails to tell them apart.
+- Chunks of the main feature and credits-only files are common MakeMKV
+  artifacts. Compare sampled frames with the feature at the same story beats.
+
+How to name a file:
+
+- A feature is `Title (Year).mkv`. The theatrical version has no edition in its
+  name. Only a different version has one, such as an extended or unrated cut:
+  `Title (Year) {edition-Name}.mkv`.
+- An extra is `Descriptive Name-<extra_type>.mkv`. Plex shows everything before
+  the last `-<extra_type>`, so use the real name of the extra from the disc, and
+  do not put the film name before it.
+- Leave out characters that are awkward in a filename, such as `/` and `:`.
+  `&`, `!`, and apostrophes are fine.
+
+How to choose an extra_type:
+
+- `featurette`: the default. Making-of pieces, cast and production profiles, an
+  in-character comedy bit tied to the film, and anything where two types fit.
+- `behindthescenes`: raw B-roll or on-set reels with no narrative shaping.
+- `deleted`: deleted or extended scenes, also as a compilation.
+- `scene`: one standalone scene presented on its own.
+- `interview`: a sit-down interview that stands alone, not cut into a making-of.
+- `short`: only a separate short film that can stand on its own outside this
+  release.
+- `trailer`: trailers and TV spots for this title only.
+- `other`: gag reels, bloopers, and anything that fits nothing above.
+"""
 
 
-def build_prompt(name, media_dir, work_dir, inventory_file, frames_dir, scratch_dir):
-    return f"""Invoke the plex-media-namer skill, then identify every file in this rip.
+def check(plan, files=None):
+    """Give the failure of a plan that disc-apply cannot use, or None.
+
+    files has the names that the agent got. The claude CLI enforces the format
+    by itself, but not each agent has a way to do that.
+    """
+    if not isinstance(plan, dict) or not isinstance(plan.get("title"), str):
+        return Failure("the plan has no title")
+    items = plan.get("items")
+    if not isinstance(items, list) or not items:
+        return Failure("the plan has no items")
+
+    schema = PLAN_SCHEMA["properties"]["items"]["items"]
+    for item in items:
+        if not isinstance(item, dict):
+            return Failure("the plan has an item that is not an object")
+        name = item.get("file")
+        for field in schema["required"]:
+            if field not in item:
+                return Failure(f"the plan has no {field} for {name}")
+        for field, rule in schema["properties"].items():
+            value = item.get(field, "")
+            if not isinstance(value, str) or (
+                    field in item and value not in rule.get("enum", [value])):
+                return Failure(f"the plan has a wrong {field} for {name}: {value!r}")
+        if files is not None and name not in files:
+            return Failure(f"the plan has a file that is not in the rip: {name}")
+    return None
+
+
+def build_prompt(name, media_dir, inventory_file, frames_dir, scratch_dir):
+    return f"""Identify every file in this rip.
 
 Rip directory: {media_dir}
 Inventory (durations, dimensions, stream layout): {inventory_file}
@@ -109,17 +146,15 @@ Scratch space for any frames you pull yourself: {scratch_dir}
 Two sheets per file. `--head.png` covers the first 75 seconds in 3-second
 steps, which is where a title card lands once the studio logo clears.
 `--scan.png` samples 16 frames across the whole runtime, for content and end
-credits. Read them with the Read tool. You have ffmpeg and ffprobe if you need
-a frame the sheets do not cover -- comparing tails, or checking whether a file
-duplicates part of the feature. Run them as a single command with absolute
-paths: shell chaining like `cd somewhere && ffmpeg ...` is refused by the
-permission allowlist, and the scratch directory already exists so you do not
-need mkdir.
+credits. You have ffmpeg and ffprobe if you need a frame the sheets do not
+cover -- comparing tails, or checking whether a file duplicates part of the
+feature. The scratch directory already exists.
 
 The folder is named "{name}", which is a strong hint at the film but not proof.
 Confirm it, then look up what this specific disc release actually ships so you
 can match extras by name and runtime.
 
+{NAMING_RULES}
 Rules that matter here:
 
 - Do not rename anything. Produce a proposal. A separate reviewed step applies it.
@@ -130,89 +165,4 @@ Rules that matter here:
   specific: the title card text, the runtime that matched and its source, or
   where in the feature the footage sits.
 - Set `confidence` honestly. `high` means a title card or an exact published
-  runtime. Duration alone is `medium` at best.
-
-Return the plan as structured output."""
-
-
-def run(prompt, cwd, extra_dirs=(), timeout=DEFAULT_TIMEOUT, model=None):
-    command = [
-        "claude", "-p", prompt,
-        "--output-format", "json",
-        "--json-schema", json.dumps(PLAN_SCHEMA),
-        "--allowedTools", *ALLOWED_TOOLS,
-    ]
-    for directory in extra_dirs:
-        command += ["--add-dir", str(directory)]
-    if model:
-        command += ["--model", model]
-
-    try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            cwd=str(cwd),
-            timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return None, "", Failure(f"agent timed out after {timeout}s", True)
-
-    if result.returncode != 0:
-        try:
-            envelope = json.loads(result.stdout)
-        except json.JSONDecodeError:
-            envelope = None
-        detail = (result.stderr or "").strip()[:500]
-        return None, result.stdout, _error_in(envelope) or Failure(
-            detail or f"agent exited {result.returncode}"
-        )
-
-    plan, failure = _extract_plan(result.stdout)
-    return plan, result.stdout, failure
-
-
-def _extract_plan(stdout):
-    """With --json-schema, the claude CLI puts the validated object in
-    `structured_output`. `result` holds only a prose summary of the plan.
-    """
-    try:
-        envelope = json.loads(stdout)
-    except json.JSONDecodeError:
-        return None, Failure("agent output was not JSON")
-
-    failure = _error_in(envelope)
-    if failure:
-        return None, failure
-
-    if isinstance(envelope, dict) and isinstance(envelope.get("structured_output"), dict):
-        payload = envelope["structured_output"]
-    else:
-        payload = envelope.get("result", envelope) if isinstance(envelope, dict) else envelope
-
-    if isinstance(payload, str):
-        try:
-            payload = json.loads(payload)
-        except json.JSONDecodeError:
-            return None, Failure("agent result was not a JSON plan")
-
-    if not isinstance(payload, dict) or "items" not in payload:
-        return None, Failure("agent plan had no items")
-
-    return payload, None
-
-
-def _error_in(envelope):
-    """The claude CLI describes a failed run on stdout, whatever its exit code."""
-    if not isinstance(envelope, dict) or not envelope.get("is_error"):
-        return None
-    message = str(envelope.get("result", "agent reported an error"))[:500]
-    return Failure(message, _is_retryable(envelope, message))
-
-
-def _is_retryable(envelope, message):
-    status = envelope.get("api_error_status")
-    if isinstance(status, int):
-        return status in RETRYABLE_STATUSES
-    return bool(_UNREACHABLE.search(message))
+  runtime. Duration alone is `medium` at best."""
