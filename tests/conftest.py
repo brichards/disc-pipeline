@@ -40,6 +40,14 @@ def root(tmp_path, monkeypatch):
     return queue
 
 
+@pytest.fixture(autouse=True)
+def tv_library(tmp_path_factory, monkeypatch):
+    """Point the pipeline at an empty TV library."""
+    library = tmp_path_factory.mktemp("library")
+    monkeypatch.setattr(config, "NAS_TV", library)
+    return library
+
+
 @pytest.fixture
 def bluray(tmp_path):
     """Build a directory that looks like a mounted Blu-ray."""
