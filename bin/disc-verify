@@ -101,7 +101,8 @@ def _verify(data, slug, name, titles, args):
     notify.say(f"\n{name}: decode-checking {len(titles)} title(s)")
     failures = 0
 
-    for title, path in titles:
+    for number, (title, path) in enumerate(titles, 1):
+        locks.report(locks.CPU, slug, f"Checking title {number} of {len(titles)} for damage")
         info = probe.ffprobe(path)
         offsets = verify.read_error_offsets(title.get("rip", {}).get("warnings"))
         if offsets and info:
@@ -178,7 +179,9 @@ def _overridable(data, media_dir):
 def _accept(data, name, titles):
     notify.say(f"\n{name}: decode-checking {len(titles)} title(s) that failed "
                "their duration check")
-    for title, path in titles:
+    for number, (title, path) in enumerate(titles, 1):
+        locks.report(locks.CPU, data["slug"],
+                     f"Checking title {number} of {len(titles)} for damage")
         rip = title["rip"]
         notify.say(f"  title {title['index']}  {path.name}  ({rip['error']})")
         ok, errors, elapsed = _decode(title, path)

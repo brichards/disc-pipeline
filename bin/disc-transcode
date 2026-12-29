@@ -162,14 +162,17 @@ def _folder_name(features, plan, fallback):
 
 
 def _transcode_all(todo, out_dir, plan, work_dir, args):
+    slug = work_dir.name
     failures = 0
     for index, (keeper, source, script, info) in enumerate(todo, 1):
         notify.say(f"\n[{index}/{len(todo)}] {script} {source.name}")
         started = time.time()
+        step = f"Transcoding file {index} of {len(todo)}"
+        locks.report(locks.CPU, slug, step)
 
         code, destination = transcode.run(
             source, out_dir, script, transcode.staging_for(work_dir),
-            on_line=None if args.quiet else _progress,
+            on_line=lambda line, step=step: _progress(line, slug, step, args.quiet),
         )
         elapsed = int(time.time() - started)
 
@@ -184,8 +187,11 @@ def _transcode_all(todo, out_dir, plan, work_dir, args):
     return failures
 
 
-def _progress(line):
-    if line.strip():
+def _progress(line, slug, step, quiet):
+    percent = transcode.percent(line)
+    if percent is not None:
+        locks.report(locks.CPU, slug, step, percent)
+    if line.strip() and not quiet:
         notify.say(f"      {line}")
 
 

@@ -5,6 +5,7 @@ Robot mode gives one record on each line:
     TINFO:<title>,<attr>,<code>,"<value>"
     SINFO:<title>,<stream>,<attr>,<code>,"<value>"
     MSG:<code>,<flags>,<count>,"<rendered>","<format>",<params...>
+    PRGV:<current>,<total>,<max>
 
 MakeMKV does not document the attribute numbers below. They come from the
 real output of a RED 2 disc.
@@ -39,6 +40,9 @@ _TINFO = re.compile(r'^TINFO:(\d+),(\d+),\d+,"(.*)"$')
 _SINFO = re.compile(r'^SINFO:(\d+),(\d+),(\d+),\d+,"(.*)"$')
 _DRV = re.compile(r'^DRV:\d+,(\d+),\d+,\d+,"([^"]*)","([^"]*)","([^"]*)"$')
 _MSG = re.compile(r'^MSG:(\d+),\d+,\d+,"(.*?)",')
+
+_PROGRESS = re.compile(r"^PRG[VCT]:")
+_PRGV = re.compile(r"^PRGV:\d+,(\d+),(\d+)$")
 
 # MakeMKV reads around a bad sector and still exits with 0. Its message codes
 # change with the type of failure, but its words do not.
@@ -203,13 +207,18 @@ def scan(disc=0, min_length=config.MIN_TITLE_LENGTH):
     return parse(result.stdout), result.stdout
 
 
-def rip(disc, title_index, out_dir, min_length, on_line=None):
+def rip(disc, title_index, out_dir, min_length, on_line=None, on_percent=None):
     """An exit code of 0 does not mean a clean file. Also check the warnings."""
     out_dir.mkdir(parents=True, exist_ok=True)
     warnings = []
     transcript = []
 
     def collect(line):
+        if _PROGRESS.match(line):
+            value = _PRGV.match(line)
+            if value and on_percent and int(value[2]):
+                on_percent(100 * int(value[1]) // int(value[2]))
+            return
         match = _MSG.match(line)
         rendered = match.group(2) if match else line
         transcript.append(rendered)
@@ -222,6 +231,7 @@ def rip(disc, title_index, out_dir, min_length, on_line=None):
         [
             str(config.MAKEMKVCON),
             "-r",
+            "--progress=-same",
             "--noscan",
             f"--minlength={min_length}",
             "mkv",

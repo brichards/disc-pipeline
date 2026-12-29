@@ -3,14 +3,6 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
-## Show the correct retry command in disc-status
-
-For each retryable hold, `disc-status` shows `disc-rip` as the command. A
-retryable hold can also come from `disc-identify`, when the agent is not
-available, or from `disc-ship`, when the NAS is not mounted. `held_stage`
-records the stage. The code shows this problem. Nobody has seen it in
-operation.
-
 ## Rip a damaged disc again after disc-verify
 
 When a title does not decode, `disc-verify` tells you to clean the disc, insert
