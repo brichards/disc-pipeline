@@ -67,7 +67,7 @@ def main():
     try:
         root = ship.ensure_mounted(destination)
     except ship.NotMounted as exc:
-        _hold(slug, str(exc), retryable=True, stage="ship")
+        _hold(slug, str(exc), retryable=True)
         notify.alert("Ship blocked", f"{name}: {exc}")
         notify.fail(str(exc))
     notify.say(f"  vol   {root} (mounted)")
@@ -185,10 +185,10 @@ def _progress(line):
         notify.say(f"        {line}")
 
 
-def _hold(slug, reason, retryable=False, stage=None):
+def _hold(slug, reason, retryable=False):
     try:
         manifest.hold(manifest.load(slug), reason, retryable=retryable,
-                      stage=stage)
+                      stage="ship")
     except (OSError, ValueError):
         pass
 

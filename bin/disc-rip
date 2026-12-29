@@ -237,7 +237,7 @@ def _run(args, discs):
             f"needs {notify.human_bytes(needed)}, "
             f"{notify.human_bytes(available)} available"
         )
-        _park(data, reason, mount, args, retryable=True, stage="rip")
+        _park(data, reason, mount, args, retryable=True)
         notify.alert("Rip held", f"{label}: {reason}")
         if len(todo) > 1:
             longest = max(todo, key=lambda t: t.seconds)
@@ -383,8 +383,8 @@ def _eject(mount, args):
     notify.ejected(mount, disc.eject(mount))
 
 
-def _park(data, reason, mount, args, retryable=False, stage=None):
-    manifest.hold(data, reason, retryable=retryable, stage=stage)
+def _park(data, reason, mount, args, retryable=False):
+    manifest.hold(data, reason, retryable=retryable, stage="rip")
     if retryable:
         notify.say("Disc left in the drive -- clear the problem and re-run.")
     else:
