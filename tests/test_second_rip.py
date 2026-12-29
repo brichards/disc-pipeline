@@ -198,7 +198,7 @@ def test_the_watcher_hands_over_a_disc_with_titles_left(drive, monkeypatch):
     drive.watch._check()
 
     assert drive.started == [True] and drive.ejected == []
-    assert drive.run._unqueued_disc() == SLUG
+    assert drive.run._disc_to_rip(set()) == SLUG
 
 
 def test_the_watcher_says_why_it_ejects_a_disc_still_in_the_queue(drive, monkeypatch):

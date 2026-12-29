@@ -14,7 +14,7 @@ SLUG = "men-in-black-ii-b23680"
 def drainer(script, root, monkeypatch):
     run = script("disc-run")
     launched = []
-    monkeypatch.setattr(run, "_unqueued_disc", lambda: False)
+    monkeypatch.setattr(run, "_disc_to_rip", lambda in_drive: None)
     monkeypatch.setattr(run, "_launch", lambda running, slug, stage, *rest:
                         launched.append(stage) or True)
     clock = {"now": 1000.0}
@@ -64,11 +64,11 @@ def test_a_failed_stage_waits_until_its_disc_moves(drainer):
     disc_in(manifest.APPLIED)
     failed = {SLUG: ("disc-transcode", manifest.APPLIED)}
 
-    run._pass({}, failed, {}, Namespace())
+    run._pass({}, failed, {}, Namespace(), set())
     assert launched == []
 
     manifest.advance_slug(SLUG, manifest.TRANSCODED)
-    run._pass({}, failed, {}, Namespace())
+    run._pass({}, failed, {}, Namespace(), set())
     assert launched == ["disc-ship"]
 
 
@@ -77,11 +77,11 @@ def test_a_retryable_hold_is_retried_every_ten_minutes(drainer):
     disc_in(manifest.HELD, retryable=True, stage="rip")
     tried = {}
 
-    run._pass({}, {}, tried, Namespace())
+    run._pass({}, {}, tried, Namespace(), set())
     clock["now"] += 300
-    run._pass({}, {}, tried, Namespace())
+    run._pass({}, {}, tried, Namespace(), set())
     clock["now"] += 301
-    run._pass({}, {}, tried, Namespace())
+    run._pass({}, {}, tried, Namespace(), set())
 
     assert launched == ["disc-rip", "disc-rip"]
 
@@ -90,7 +90,7 @@ def test_the_session_stays_open_while_a_hold_waits_to_be_retried(drainer):
     run, launched, _ = drainer
     disc_in(manifest.HELD, retryable=True, stage="ship")
 
-    started, waiting = run._pass({}, {}, {SLUG: 1000.0}, Namespace())
+    started, waiting = run._pass({}, {}, {SLUG: 1000.0}, Namespace(), set())
 
     assert (started, waiting) == (0, 1)
 
@@ -100,7 +100,7 @@ def test_a_disc_waiting_on_you_does_not_keep_the_session_open(drainer):
     run, launched, _ = drainer
     disc_in(manifest.HELD, stage="apply")
 
-    started, waiting = run._pass({}, {}, {}, Namespace())
+    started, waiting = run._pass({}, {}, {}, Namespace(), set())
 
     assert (started, waiting, launched) == (0, 0, [])
 
@@ -110,7 +110,7 @@ def test_a_waiting_hold_keeps_the_session_past_its_idle_grace(drainer, monkeypat
     run, _, clock = drainer
     passes = []
 
-    def one_pass(running, failed, tried, args):
+    def one_pass(running, failed, tried, args, in_drive):
         passes.append(clock["now"])
         if len(passes) > 5:
             raise KeyboardInterrupt

@@ -174,8 +174,10 @@ def _run(args, discs):
         choice = _choose_titles(data, args)
     else:
         choice = manifest.title_choice(fingerprint)
-    if choice in config.TITLE_CHOICES and not args.force:
-        choice = manifest.titles_left(fingerprint, choice)
+    if manifest.has_failed_titles(data) and not args.titles:
+        choice = data["rip"].get("titles") or choice
+    elif choice in config.TITLE_CHOICES and not args.force:
+        choice = manifest.titles_left(fingerprint, choice) or choice
     data["rip"]["titles"] = choice
     shipped_as = (manifest.ledger_find(fingerprint) or {}).get("shipped_as")
     if shipped_as and not args.force:
@@ -264,6 +266,7 @@ def _run(args, discs):
             f"Ripping title {title.index} "
             f"({title.duration}, {notify.human_bytes(title.size_bytes)})"
         )
+        output.unlink(missing_ok=True)
         code, trouble, transcript = makemkv.rip(
             args.disc, title.index, raw_dir, min_length,
             on_percent=lambda n, step=step: locks.report(locks.DRIVE, slug, step, n),
@@ -417,6 +420,8 @@ def _finish(data, done, failed, skipped, mount, args):
     data["rip"]["warnings"] = warnings
     data["rip"]["ripped_at"] = manifest.now()
     data["rip"]["exit_code"] = 0 if not failed else 1
+    data["rip"]["suspect"] = bool(warnings)
+    data["rip"].pop("verified", None)
 
     notify.say(
         f"\n{done} ripped, {skipped} already had, {failed} failed"
@@ -437,12 +442,9 @@ def _finish(data, done, failed, skipped, mount, args):
                        f"accepted as it is: disc-verify {data['slug']} --force")
         return 1
 
-    _record_in_ledger(data)
-
     # MakeMKV reads around a bad sector and still exits with 0. The file can then
     # have defects in its video, with no error from MakeMKV.
     if warnings:
-        data["rip"]["suspect"] = True
         manifest.advance(data, manifest.RIPPED)
         drainer.start()
         notify.alert(
@@ -453,28 +455,12 @@ def _finish(data, done, failed, skipped, mount, args):
                    "it either way once it has ruled.")
         return 0
 
+    manifest.record_rip(data)
     manifest.advance(data, manifest.RIPPED)
     drainer.start()
     notify.say(f"Ripped to {manifest.disc_dir(data['slug']) / 'raw'}")
     _eject(mount, args)
     return 0
-
-
-def _record_in_ledger(data):
-    choice = data["rip"]["titles"]
-    entry = manifest.ledger_find(data["fingerprint"])
-    if entry is None:
-        manifest.ledger_append({
-            "fingerprint": data["fingerprint"],
-            "label": data["label"],
-            "disc_type": data["disc_type"],
-            "slug": data["slug"],
-            "first_seen": data["created"],
-            "shipped_as": None,
-            "ripped": choice if isinstance(choice, str) else ",".join(choice),
-        })
-    elif manifest.titles_left(data["fingerprint"], choice):
-        manifest.ledger_append({**entry, "ripped": "all"})
 
 
 def _title_record(title):

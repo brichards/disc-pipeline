@@ -22,11 +22,11 @@ LAUNCH_SESSION = drainer._launch_session
 def test_the_drainer_rips_a_disc_it_does_not_know_itself(script, root, monkeypatch):
     run = script("disc-run")
     launched = []
-    monkeypatch.setattr(run, "_unqueued_disc", lambda: "knight-and-day-7e2ffc")
+    monkeypatch.setattr(run, "_disc_to_rip", lambda in_drive: "knight-and-day-7e2ffc")
     monkeypatch.setattr(run, "_launch", lambda running, slug, stage, resource, extra, args:
                         launched.append((stage, extra)) or True)
 
-    run._pass({}, {}, {}, Namespace())
+    run._pass({}, {}, {}, Namespace(), set())
 
     assert launched == [("disc-rip", ["knight-and-day-7e2ffc"])]
 
