@@ -81,7 +81,8 @@ NAMING_RULES = """How to identify a file:
 
 How to name a file:
 
-- A feature is `Title (Year).mkv`. An edition is
+- A feature is `Title (Year).mkv`. The theatrical version has no edition in its
+  name. Only a different version has one, such as an extended or unrated cut:
   `Title (Year) {edition-Name}.mkv`.
 - An extra is `Descriptive Name-<extra_type>.mkv`. Plex shows everything before
   the last `-<extra_type>`, so use the real name of the extra from the disc, and

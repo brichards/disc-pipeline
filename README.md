@@ -49,7 +49,7 @@ Each command accepts `--help`.
 Media files follow [Plex's naming rules](https://support.plex.tv/articles/naming-and-organizing-your-movie-media-files/). [Jellyfin](https://jellyfin.org/docs/general/server/media/movies) also recognizes them.
 
 - Features: `Title (Year).mkv`
-- Editions: `Title (Year) {edition-Name}.mkv`. Jellyfin's docs list `-`, `.`, `_` or `[ ]` as version separators and may need a different filename for an edition.
+- Editions: `Title (Year) {edition-Name}.mkv`, only for a version that is not the theatrical one. Jellyfin's docs list `-`, `.`, `_` or `[ ]` as version separators and may need a different filename for an edition.
 - Folders: `Title (Year)/`, for an extra or a second edition. A lone feature ships as a bare file.
 - Extras: `Descriptive Name-<type>.mkv` in the movie folder. The type is one of `behindthescenes`, `deleted`, `featurette`, `interview`, `scene`, `short`, `trailer` or `other` ([Plex](https://support.plex.tv/articles/local-files-for-trailers-and-extras/), [Jellyfin](https://jellyfin.org/docs/general/server/media/movies#file-suffix)).
 
