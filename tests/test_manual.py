@@ -36,7 +36,7 @@ def ask(tmp_path, files=FILES):
 
 
 def test_the_answers_make_a_plan_that_applies_with_no_review(answer, tmp_path, script):
-    answer("The Matrix", "1999", "", "m", "e", "Bullet Time", "", "r", "y")
+    answer("", "The Matrix", "1999", "", "m", "e", "Bullet Time", "", "r", "y")
 
     plan = ask(tmp_path)
 
@@ -47,7 +47,7 @@ def test_the_answers_make_a_plan_that_applies_with_no_review(answer, tmp_path, s
 
 
 def test_an_interrupted_run_continues_from_its_last_answer(answer, tmp_path):
-    answer("The Matrix", "1999", "", "m", "e", "Bullet Time", "short")
+    answer("", "The Matrix", "1999", "", "m", "e", "Bullet Time", "short")
     assert ask(tmp_path) is None
 
     answer("r", "y")
@@ -56,7 +56,7 @@ def test_an_interrupted_run_continues_from_its_last_answer(answer, tmp_path):
 
 
 def test_a_second_version_of_the_film_gets_its_own_edition(answer, tmp_path):
-    answer("Alien", "1979", "", "m", "m", "", "m", "Director's Cut", "y")
+    answer("", "Alien", "1979", "", "m", "m", "", "m", "Director's Cut", "y")
 
     assert names(ask(tmp_path, FILES[:2])) == [
         ("feature", "Alien (1979).mkv"),
@@ -64,7 +64,7 @@ def test_a_second_version_of_the_film_gets_its_own_edition(answer, tmp_path):
 
 
 def test_two_extras_cannot_have_one_name(answer, tmp_path):
-    answer("Alien", "1979", "", "e", "Trailer", "trailer",
+    answer("", "Alien", "1979", "", "e", "Trailer", "trailer",
            "e", "Trailer", "trailer", "e", "Trailer 2", "trailer", "y")
 
     assert [n for _, n in names(ask(tmp_path, FILES[:2]))] == [
@@ -72,22 +72,42 @@ def test_two_extras_cannot_have_one_name(answer, tmp_path):
 
 
 def test_a_changed_film_changes_the_name_of_the_feature(answer, tmp_path):
-    answer("Alien", "1978", "", "m", "t", "Alien", "1979", "", "y")
+    answer("", "Alien", "1978", "", "m", "t", "", "Alien", "1979", "", "y")
 
     assert names(ask(tmp_path, FILES[:1])) == [("feature", "Alien (1979).mkv")]
 
 
 def test_one_title_can_be_changed_at_the_end(answer, tmp_path):
-    answer("Alien", "1979", "", "m", "r", "2", "e", "Trailer", "trailer", "y")
+    answer("", "Alien", "1979", "", "m", "r", "2", "e", "Trailer", "trailer", "y")
 
     assert names(ask(tmp_path, FILES[:2]))[1] == ("extra", "Trailer-trailer.mkv")
 
 
 def test_a_name_has_no_character_that_a_file_name_cannot_have(answer, tmp_path):
-    answer("Alien: Romulus", "2024", "", "m", "e", "Before/After: 4:3", "", "y")
+    answer("", "Alien: Romulus", "2024", "", "m", "e", "Before/After: 4:3", "", "y")
 
     assert [n for _, n in names(ask(tmp_path, FILES[:2]))] == [
         "Alien - Romulus (2024).mkv", "Before-After - 4-3-featurette.mkv"]
+
+
+def test_the_episodes_of_a_show_get_their_season_and_number(answer, tmp_path, script):
+    answer("t", "Batman: Beyond", "2", "4", "5-6", "s0e1", "y")
+
+    plan = ask(tmp_path)
+
+    assert names(plan) == [("episode", "Batman - Beyond - s02e04.mkv"),
+                           ("episode", "Batman - Beyond - s02e05-e06.mkv"),
+                           ("episode", "Batman - Beyond - s00e01.mkv")]
+    assert agent.check(plan, set(FILES)) is None
+    assert script("disc-apply")._auto_blockers(plan["items"]) == []
+
+
+def test_a_change_from_movie_to_show_asks_for_the_titles_again(answer, tmp_path):
+    answer("", "Firefly", "2002", "", "m", "e", "Gag Reel", "other",
+           "t", "t", "Firefly", "1", "3", "y")
+
+    assert names(ask(tmp_path, FILES[:2])) == [
+        ("episode", "Firefly - s01e03.mkv"), ("extra", "Gag Reel-other.mkv")]
 
 
 @pytest.fixture
@@ -114,7 +134,7 @@ def status_row(script):
 
 
 def test_manual_naming_moves_the_disc_forward(identify, answer, root):
-    answer("Alien", "1979", "", "m", "y")
+    answer("", "Alien", "1979", "", "m", "y")
 
     assert identify("--manual") == 0
 
@@ -124,7 +144,7 @@ def test_manual_naming_moves_the_disc_forward(identify, answer, root):
 
 def test_names_from_a_person_are_not_shown_as_unreviewed(identify, answer, script,
                                                          root, monkeypatch):
-    answer("Alien", "1979", "", "m", "y")
+    answer("", "Alien", "1979", "", "m", "y")
     identify("--manual")
     monkeypatch.setattr("sys.argv", ["disc-apply", SLUG, "--auto"])
 
@@ -137,7 +157,7 @@ def test_names_from_a_person_are_not_shown_as_unreviewed(identify, answer, scrip
 
 def test_a_disc_with_incomplete_names_waits_for_the_person(identify, answer, script):
     """The session must not start the agent for a disc that a person is naming."""
-    answer("Alien", "1979", "")
+    answer("", "Alien", "1979", "")
 
     identify("--manual")
 
@@ -152,7 +172,7 @@ def test_with_no_claude_code_the_disc_waits_for_names(identify, script):
 
 
 def test_a_disc_that_the_agent_is_working_on_is_refused(identify, answer):
-    answer("Alien", "1979", "", "m", "y")
+    answer("", "Alien", "1979", "", "m", "y")
     with locks.hold(locks.AGENT):
         locks.report(locks.AGENT, SLUG, "Identifying the titles")
 

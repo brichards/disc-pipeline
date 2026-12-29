@@ -9,9 +9,9 @@ import re
 
 from . import agent, evidence, jsonfile, notify, plan as planlib
 
-EXTRA_TYPES = [t for t in agent.PLAN_SCHEMA["properties"]["items"]["items"]
-               ["properties"]["extra_type"]["enum"] if t]
 DEFAULT_TYPE = "featurette"
+
+_EPISODE = re.compile(r"(?:s(\d+)e)?(\d+)(?:-e?(\d+))?")
 
 
 class Quit(Exception):
@@ -22,27 +22,34 @@ def ask(work_dir, inventory):
     """Give a plan, or None if the person quits before the end."""
     path = work_dir / "manual.json"
     draft = _load(path)
-    files = {info["file"]: info for info in inventory}
+    files = {info["file"] for info in inventory}
     draft["titles"] = {f: a for f, a in draft["titles"].items() if f in files}
     try:
-        if not draft["film"]:
-            draft["film"] = _ask_film()
-            jsonfile.write(path, draft)
-        for number, info in enumerate(inventory, 1):
-            if info["file"] not in draft["titles"]:
-                _ask_title(draft, work_dir, info, number, len(inventory))
-                jsonfile.write(path, draft)
         while True:
+            if not draft["film"]:
+                draft["film"] = _ask_film()
+                _drop_other_type(draft)
+                jsonfile.write(path, draft)
+            for number, info in enumerate(inventory, 1):
+                if info["file"] not in draft["titles"]:
+                    _ask_title(draft, work_dir, info, number, len(inventory))
+                    jsonfile.write(path, draft)
             choice = _confirm(draft, inventory)
             if choice == "y":
                 return _plan(draft, inventory)
             if choice == "t":
-                draft["film"] = _ask_film()
+                draft["film"] = None
             else:
                 _ask_title(draft, work_dir, inventory[choice - 1], choice, len(inventory))
-            jsonfile.write(path, draft)
+                jsonfile.write(path, draft)
     except Quit:
         return None
+
+
+def _drop_other_type(draft):
+    """A movie has no episodes, and a show has no feature. Ask for those titles again."""
+    wrong = planlib.FEATURE if _is_tv(draft) else planlib.EPISODE
+    draft["titles"] = {f: a for f, a in draft["titles"].items() if a["action"] != wrong}
 
 
 def _load(path):
@@ -62,6 +69,11 @@ def _input(question):
 
 def _ask_film():
     notify.say("")
+    kind = None
+    while kind not in ("", "m", "t"):
+        kind = _input("Movie or TV show? m/t (Enter for movie): ").lower()
+    if kind == "t":
+        return _ask_show()
     title = ""
     while not title:
         title = _input("Film title: ")
@@ -72,6 +84,20 @@ def _ask_film():
             "edition": _input("Edition (Enter for the theatrical version): ")}
 
 
+def _ask_show():
+    title = ""
+    while not title:
+        title = _input("Show name: ")
+    season = ""
+    while not season.isdecimal():
+        season = _input("Season (0 for specials): ")
+    return {"media_type": planlib.TV, "title": title, "season": int(season)}
+
+
+def _is_tv(draft):
+    return draft["film"].get("media_type") == planlib.TV
+
+
 def _ask_title(draft, work_dir, info, number, total):
     others = {_name(draft, answer) for file, answer in draft["titles"].items()
               if file != info["file"]} - {""}
@@ -79,7 +105,8 @@ def _ask_title(draft, work_dir, info, number, total):
                f"{info['width']}x{info['height']}   {info['audio_tracks']} audio, "
                f"{info['subtitle_tracks']} subtitle tracks")
     while True:
-        notify.say("  m movie   e extra   r reject   f show frames   q quit")
+        first = ("4 or 4-5 or s02e04 episode" if _is_tv(draft) else "m movie")
+        notify.say(f"  {first}   e extra   r reject   f show frames   q quit")
         key = _input("  > ").lower()
         if key == "q":
             raise Quit
@@ -88,7 +115,14 @@ def _ask_title(draft, work_dir, info, number, total):
             continue
         if key == "r":
             answer = {"action": planlib.REJECT}
-        elif key == "m":
+        elif _is_tv(draft) and _EPISODE.fullmatch(key):
+            season, episode, last = _EPISODE.fullmatch(key).groups()
+            if last and int(last) <= int(episode):
+                continue
+            answer = {"action": planlib.EPISODE, "episode": int(episode),
+                      "season": int(season) if season else None,
+                      "last": int(last) if last else None}
+        elif key == "m" and not _is_tv(draft):
             answer = {"action": planlib.FEATURE}
             if _name(draft, answer) in others:
                 answer["edition"] = _input("  Another file has that name. Edition: ")
@@ -110,9 +144,9 @@ def _ask_title(draft, work_dir, info, number, total):
 def _ask_extra():
     name = _input("  Name: ")
     kind = None
-    while name and kind not in EXTRA_TYPES:
+    while name and kind not in agent.EXTRA_TYPES:
         if kind is not None:
-            notify.say("  One of: " + " ".join(EXTRA_TYPES))
+            notify.say("  One of: " + " ".join(agent.EXTRA_TYPES))
         kind = _input(f"  Type (Enter for {DEFAULT_TYPE}): ").lower() or DEFAULT_TYPE
     return {"action": planlib.EXTRA, "name": name, "type": kind}
 
@@ -120,17 +154,17 @@ def _ask_extra():
 def _name(draft, answer):
     film = draft["film"]
     if answer["action"] == planlib.EXTRA:
-        return f"{_safe(answer['name'])}-{answer['type']}.mkv"
+        return f"{planlib.safe_name(answer['name'])}-{answer['type']}.mkv"
+    if answer["action"] == planlib.EPISODE:
+        season = film["season"] if answer["season"] is None else answer["season"]
+        last = f"-e{answer['last']:02}" if answer["last"] else ""
+        return (f"{planlib.safe_name(film['title'])} - "
+                f"s{season:02}e{answer['episode']:02}{last}.mkv")
     if answer["action"] == planlib.FEATURE:
-        edition = _safe(answer.get("edition") or film["edition"])
+        edition = planlib.safe_name(answer.get("edition") or film["edition"])
         suffix = f" {{edition-{edition}}}" if edition else ""
-        return f"{_safe(film['title'])} ({film['year']}){suffix}.mkv"
+        return f"{planlib.safe_name(film['title'])} ({film['year']}){suffix}.mkv"
     return ""
-
-
-def _safe(text):
-    text = re.sub(r"\s*:\s+", " - ", text)
-    return re.sub(r"[/:]", "-", text).strip().lstrip(".")
 
 
 def _confirm(draft, inventory):
@@ -146,7 +180,7 @@ def _confirm(draft, inventory):
     if not any(names):
         notify.say("\n  Each title is rejected.")
     while True:
-        choice = _input("\ny use these names   t change the film   "
+        choice = _input("\ny use these names   t change the film or show   "
                         "a number to change that title   q quit\n> ").lower()
         if choice == "q":
             raise Quit
@@ -165,5 +199,6 @@ def _plan(draft, inventory):
                       "extra_type": answer.get("type", ""),
                       "confidence": "high", "evidence": "Named by hand",
                       "decision": planlib.ACCEPT})
-    return {"title": draft["film"]["title"], "year": draft["film"]["year"],
+    return {"title": draft["film"]["title"], "year": draft["film"].get("year", ""),
+            "media_type": draft["film"].get("media_type", planlib.MOVIE),
             "items": items}

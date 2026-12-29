@@ -5,18 +5,23 @@ disc-ship copies transcoded/ with rsync, then compares checksums. It does not
 run while a transcode is incomplete, or when the library volume is not mounted.
 
 A file that already exists in the library is not overwritten, and the disc is
-held for review. --force overwrites it. When a movie folder ships and the
-library has the movie as a single file, disc-ship moves that file into the
-folder.
+held for review. --force overwrites it. If the library has an episode under a
+different file name, the disc is also held, and --force keeps the two files.
+When a movie folder ships and the library has the movie as a single file,
+disc-ship moves that file into the folder.
 """
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from discpipe import config, locks, manifest, notify, plan as planlib, ship
+from discpipe import agent, config, locks, manifest, notify, plan as planlib, ship
+
+VIDEO = {".mkv", ".m4v", ".mp4", ".avi"}
+_EPISODES = re.compile(r"\bs(\d+)e(\d+)(?:-?e(\d+))?", re.IGNORECASE)
 
 
 EXAMPLES = """Examples:
@@ -58,7 +63,7 @@ def main():
         notify.fail(f"{len(unfinished)} file(s) still to transcode "
                     "-- use --force to ship what is ready")
 
-    library = _library(plan, slug)
+    library = _library(plan)
     destination = library / source.name
     notify.say(f"\n{plan.get('title', name)}")
     notify.say(f"  from  {source}")
@@ -72,7 +77,7 @@ def main():
         notify.fail(str(exc))
     notify.say(f"  vol   {root} (mounted)")
 
-    promotion = _promotion(source, destination)
+    promotion = [] if library == config.NAS_TV else _promotion(source, destination)
     for bare in promotion:
         if (source / bare.name).exists() and not args.force:
             reason = (f"{bare.name} is both on the NAS and in this shipment "
@@ -84,6 +89,8 @@ def main():
 
     pairs = ship.plan_transfer(source, destination)
     clashes = [d for _, d in pairs if d.exists()]
+    if library == config.NAS_TV:
+        clashes += _other_copies(destination, pairs)
     if clashes and not args.force:
         reason = f"{len(clashes)} file(s) already at the destination"
         for path in clashes[:5]:
@@ -161,9 +168,34 @@ def _source(work_dir):
     return files[0] if files else None
 
 
-def _library(plan, slug):
-    media_type = manifest.load(slug).get("media_type", "movie")
-    return config.NAS_TV if media_type == "tv" else config.NAS_MOVIES
+def _library(plan):
+    tv = plan.get("media_type") == planlib.TV
+    return config.NAS_TV if tv else config.NAS_MOVIES
+
+
+def _other_copies(folder, pairs):
+    """Find each episode that the library has under a different file name.
+
+    The name can have an episode title, a different extension, or a season folder.
+    """
+    if not folder.is_dir():
+        return []
+    ours = {d for _, d in pairs}
+    new = set().union(*(_episodes(d) for d in ours))
+    return sorted(path for path in folder.rglob("*")
+                  if path not in ours and path.suffix.lower() in VIDEO
+                  and _episodes(path) & new)
+
+
+def _episodes(path):
+    """Give the (season, episode) pairs of a file. An extra of an episode has none."""
+    if path.stem.rsplit("-", 1)[-1] in agent.EXTRA_TYPES:
+        return set()
+    match = _EPISODES.search(path.stem)
+    if not match:
+        return set()
+    season, first, last = (int(n) if n else None for n in match.groups())
+    return {(season, n) for n in range(first, (last or first) + 1)}
 
 
 def _promotion(source, destination):

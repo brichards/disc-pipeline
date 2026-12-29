@@ -10,11 +10,6 @@ model. `agent.py` has the prompt and the check of a plan, and `claude.py` runs
 Claude Code. Test the interface with a real second agent. A local model can
 lack web search, so decide how it looks up the release of a disc.
 
-## TV series support
-
-Note the numbering trap: TheTVDB numbers per segment, Wikipedia per half-hour
-block, and a disc may match either.
-
 ## Stages and folders outside the queue
 
 For discussion. A stage refuses a folder outside the queue. Two functions can

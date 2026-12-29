@@ -32,3 +32,24 @@ def test_a_plan_that_cannot_be_used_is_a_failure(bad, reason):
 
     assert reason in failure.message
     assert failure.retryable is False
+
+
+def tv(*names, media_type="tv"):
+    return {"title": "Firefly", "media_type": media_type, "items": [
+        {**ITEM, "action": "episode", "new_name": name} for name in names]}
+
+
+def test_a_good_tv_plan_passes():
+    assert agent.check(tv("Firefly - s01e01.mkv", "Firefly - s01e02-e03.mkv")) is None
+
+
+@pytest.mark.parametrize("bad, reason", [
+    (tv("Firefly - 1x01.mkv"), "wrong episode name"),
+    (tv("Firefly - s01e01 - Serenity.mkv"), "wrong episode name"),
+    (tv("Firefly - s01e01.mkv", "Firefly (2002) - s01e02.mkv"), "more than one show"),
+    (tv("Firefly - s01e01.mkv", media_type="movie"), "episode on a movie disc"),
+    ({**plan(), "media_type": "tv"}, "feature on a tv disc"),
+    ({**plan(), "media_type": "television"}, "wrong media_type"),
+])
+def test_a_tv_plan_that_puts_an_episode_in_the_wrong_place_is_a_failure(bad, reason):
+    assert reason in agent.check(bad).message
