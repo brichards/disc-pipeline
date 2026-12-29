@@ -122,8 +122,13 @@ def _queue_row(path, active, session):
         "state": state,
         "group": group,
         "details": [d for d in (*details, *_notes(path, data)) if d],
-        "command": f"{command} {path.name}" if command else "",
+        "command": _command_line(command, path.name, data) if command else "",
     }
+
+
+def _command_line(command, name, data):
+    flags = data.get("held_flags") if data.get("state") == manifest.HELD else ""
+    return f"{command} {name} {flags or ''}".strip()
 
 
 def _next(data, state):

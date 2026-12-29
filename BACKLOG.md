@@ -3,13 +3,6 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
-## Interactive identify
-
-Show a person the evidence the agent gets and let them name each title and
-pick a type, producing the `plan.json` `disc-apply` reads. `disc-apply`'s
-review loop already walks items with their evidence; what is missing is a plan
-with empty proposals. `evidence.py` makes the evidence with no agent.
-
 ## Support a second agent
 
 Let a person choose a different agent for `disc-identify`, such as a local

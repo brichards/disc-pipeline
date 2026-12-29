@@ -86,10 +86,12 @@ def all_discs():
     return [data for data in found if data is not None]
 
 
-def hold(data, reason, retryable=False, stage=None):
+def hold(data, reason, retryable=False, stage=None, flags=""):
+    """flags has the flags that the command of the stage needs to clear the hold."""
     data["state"] = HELD
     data["held_reason"] = reason
     data["held_retryable"] = bool(retryable)
+    data["held_flags"] = flags
     if stage:
         data["held_stage"] = stage
     save(data)

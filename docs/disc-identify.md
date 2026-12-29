@@ -6,6 +6,7 @@ Propose a name for each ripped title, and write `plan.json`. `disc-identify` mak
 disc-identify sample-movie-f49b43                # write a naming plan
 disc-identify sample-movie-f49b43 --frames-only  # make the contact sheets, without the agent
 disc-identify sample-movie-f49b43 --from-log     # write the plan again from the last agent response
+disc-identify sample-movie-f49b43 --manual       # name each title yourself, without the agent
 ```
 
 | Flag | Effect |
@@ -13,6 +14,7 @@ disc-identify sample-movie-f49b43 --from-log     # write the plan again from the
 | `--refresh-frames` | Make the contact sheets again, also if they exist |
 | `--frames-only` | Make the inventory and the contact sheets, then stop. No LLM is necessary |
 | `--from-log` | Make `plan.json` again from the last saved agent run, with no new LLM call |
+| `--manual` | Name each title yourself. No LLM is necessary. See [Name the titles yourself](#name-the-titles-yourself) |
 | `--timeout N` | Seconds before the agent run stops (default 1800) |
 | `--model NAME` | Model name for the agent (default: the default of the agent) |
 
@@ -27,3 +29,27 @@ Notes:
 - If an LLM response is unavailable, the disc is held as retryable.
 - `disc-identify` checks the format of each plan, and that each file in the plan is in the rip. If the plan is unusable, the disc is held for manual review.
 - The agent gets the naming rules from `discpipe/agent.py`. No Claude Code skill is necessary.
+- If Claude Code is not on your `PATH`, the disc is held, and `disc-status` shows the `--manual` command.
+
+## Name the titles yourself
+
+`--manual` asks for the film once, then goes through the titles:
+
+```
+Film title: The Matrix
+Year: 1999
+Edition (Enter for the theatrical version):
+
+[1/2] The Matrix-01.mkv   0:06:12   1920x1080   1 audio, 0 subtitle tracks
+  m movie   e extra   r reject   f show frames   q quit
+  > e
+  Name: What Is Bullet Time
+  Type (Enter for featurette):
+  What Is Bullet Time-featurette.mkv
+```
+
+- `f` opens the contact sheets of the title.
+- `disc-identify` makes the [file names](../README.md#file-naming) from your answers. It replaces `/` and `:`, which a file name cannot have.
+- At the end, you see all the names, and can change the film or a title before you accept them.
+- A `disc-run` session then applies the names, with no second review.
+- `q` quits. Your answers are saved, and the next `--manual` run continues from there.

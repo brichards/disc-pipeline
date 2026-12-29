@@ -7,6 +7,8 @@ action, a name and a confidence for each title. disc-apply applies the plan.
 
 If the agent is not available, the disc is held as retryable. If the plan
 cannot be used, the disc is held for review.
+
+With --manual, a person names each title, and no agent is necessary.
 """
 
 import argparse
@@ -17,13 +19,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from discpipe import agent, claude, drainer, evidence, locks, manifest, notify, plan as planlib
+from discpipe import agent, claude, drainer, evidence, locks, manifest, manual, notify, plan as planlib
 
 
 EXAMPLES = """Examples:
   disc-identify sample-movie-f49b43                # write a naming plan
   disc-identify sample-movie-f49b43 --frames-only  # make the contact sheets, without the agent
   disc-identify sample-movie-f49b43 --from-log     # write the plan again from the last agent response
+  disc-identify sample-movie-f49b43 --manual       # name each title yourself, without the agent
 """
 
 
@@ -42,12 +45,12 @@ def main():
                         help="build the inventory and sheets, skip the agent")
     parser.add_argument("--from-log", action="store_true",
                         help="re-derive plan.json from the last saved agent run")
+    parser.add_argument("--manual", action="store_true",
+                        help="name each title yourself, skip the agent")
     args = parser.parse_args()
 
     if not all(shutil.which(tool) for tool in ("ffprobe", "ffmpeg")):
         notify.fail("ffmpeg and ffprobe are required")
-    if not (args.frames_only or args.from_log) and not claude.available():
-        notify.fail("the claude CLI is not on PATH")
 
     work_dir = planlib.resolve_target(args.target)
     name = slug = work_dir.name
@@ -61,12 +64,42 @@ def main():
 
     if args.frames_only:
         return _identify(args, files, name, slug, media_dir, work_dir)
+    if args.manual:
+        return _name_by_hand(args, files, name, slug, media_dir, work_dir)
+    if not claude.available():
+        reason = "Claude Code is not on your PATH. Name the titles yourself"
+        manifest.hold(manifest.load(slug), reason, stage="identify", flags="--manual")
+        notify.alert("Disc needs names", f"{name}: {reason}")
+        return 1
     try:
         with locks.hold(locks.AGENT):
             return _identify(args, files, name, slug, media_dir, work_dir)
     except locks.Busy as exc:
         notify.say(f"{exc} -- leaving this for the next pass.")
         return 0
+
+
+def _name_by_hand(args, files, name, slug, media_dir, work_dir):
+    if slug in locks.active_steps():
+        notify.fail(f"a step is in progress for {slug}")
+    if planlib.path_for(work_dir).exists() and any(
+            item.get("applied") for item in planlib.load(work_dir).get("items", [])):
+        notify.fail(f"the names are already applied. To put the files back: "
+                    f"disc-apply {slug} --revert")
+
+    # A held disc keeps the session from starting the agent for it.
+    manifest.hold(manifest.load(slug), "The names are not complete",
+                  stage="identify", flags="--manual")
+    inventory = evidence.gather(files, work_dir, refresh=args.refresh_frames)
+    if not inventory:
+        notify.fail("no file can be read")
+    plan = manual.ask(work_dir, inventory)
+    if plan is None:
+        notify.say(f"Your answers are saved. To continue: disc-identify {slug} --manual")
+        return 0
+    _save_plan(plan, name, media_dir, work_dir, slug, files=len(inventory))
+    (work_dir / "manual.json").unlink(missing_ok=True)
+    return 0
 
 
 def _identify(args, files, name, slug, media_dir, work_dir):
@@ -104,7 +137,8 @@ def _identify(args, files, name, slug, media_dir, work_dir):
         notify.alert("Identify failed", f"{name}: {failure.message}")
         manifest.hold(
             manifest.load(slug),
-            f"identify failed: {failure.message}",
+            f"identify failed: {failure.message}. "
+            f"To name the titles yourself: disc-identify {slug} --manual",
             retryable=failure.retryable,
             stage="identify",
         )
@@ -127,6 +161,12 @@ def _replan(name, media_dir, work_dir, slug):
 
 
 def _write_plan(plan, name, media_dir, work_dir, slug, files):
+    _report(plan)
+    notify.say(f"\nReview with: disc-apply {slug}")
+    _save_plan(plan, name, media_dir, work_dir, slug, files)
+
+
+def _save_plan(plan, name, media_dir, work_dir, slug, files):
     plan["_meta"] = {
         "name": name,
         "media_dir": str(media_dir),
@@ -135,12 +175,9 @@ def _write_plan(plan, name, media_dir, work_dir, slug, files):
     }
     plan_file = work_dir / "plan.json"
     plan_file.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
-    _report(plan)
     notify.say(f"\nPlan: {plan_file}")
-    notify.say(f"Review with: disc-apply {slug}")
     manifest.advance_slug(slug, manifest.IDENTIFIED)
     drainer.start()
-    return plan_file
 
 
 def _report(plan):

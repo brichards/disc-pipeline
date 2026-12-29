@@ -4,6 +4,9 @@ inventory.json has the ffprobe data of each file. frames/ has two contact
 sheets for each file. No agent is necessary.
 """
 
+import subprocess
+from pathlib import Path
+
 from . import jsonfile, notify, probe
 
 
@@ -38,3 +41,13 @@ def gather(files, work_dir, refresh=False):
         )
     jsonfile.write(inventory_path(work_dir), inventory)
     return inventory
+
+
+def open_sheets(work_dir, file):
+    stem = Path(file).stem
+    sheets = [frames_dir(work_dir) / f"{stem}--{kind}.png" for kind in ("head", "scan")]
+    found = [s for s in sheets if s.exists()]
+    if not found:
+        notify.say("   (no contact sheets for this file)")
+        return
+    subprocess.run(["open", *[str(s) for s in found]], check=False)
