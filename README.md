@@ -29,6 +29,7 @@ Each command accepts `--help`.
 
 ```
 ~/Movies/Rips/
+├── config.env                # a link to the settings
 ├── ledger.jsonl              # a record of each disc that the pipeline processed
 ├── overrides.json            # the titles to rip, for each disc with a recorded choice
 ├── watch.log                 # one log for all discs
@@ -79,33 +80,30 @@ MakeMKV must be in `/Applications/MakeMKV.app`. A Blu-ray needs a key. The beta 
 
 ## Installation
 
-Clone this repository, and add its `bin/` folder to your `PATH`. Change these commands to suit your setup:
+Install [MakeMKV](https://www.makemkv.com/download/) and [Homebrew](https://brew.sh). Then clone this repository, and run `disc-install`:
 
 ```
 git clone https://github.com/brichards/disc-pipeline.git
-echo 'export PATH="$PATH:/path/to/disc-pipeline/bin"' >> ~/.zshrc
+disc-pipeline/bin/disc-install
 ```
 
-You can install most of the other tools with [Homebrew](https://brew.sh):
+[`disc-install`](docs/disc-install.md) installs the other tools, asks for the settings, adds the commands to your `PATH`, and installs the watcher. It asks before each change.
+
+To install the tools yourself:
 
 ```
-brew install python ffmpeg handbrake
-brew install --cask makemkv claude-code
-```
-
-Install `transcode-video.rb` by hand, not as a gem:
-
-```
+brew install ffmpeg handbrake
+brew install --cask claude-code
 git clone https://github.com/lisamelton/video_transcoding.git
-chmod +x video_transcoding/*.rb
-cp video_transcoding/transcode-video.rb /usr/local/bin/
+cp video_transcoding/transcode-video.rb "$(brew --prefix)/bin/"
+chmod +x "$(brew --prefix)/bin/transcode-video.rb"
 ```
 
 If you installed `video_transcoding` as a gem before, run `gem uninstall video_transcoding`. This removes the older commands that the gem put on your `PATH`.
 
 ### Settings
 
-The settings are in `~/.config/disc-pipeline/config.env`, one `NAME=value` on each line. All the commands and the watcher read this file:
+The settings are in `~/.config/disc-pipeline/config.env`, one `NAME=value` on each line. All the commands and the watcher read this file. To change a setting, edit the file or run `disc-install` again:
 
 ```
 DISC_PIPELINE_ROOT=~/Movies/Rips
@@ -128,7 +126,7 @@ You can change other settings in `discpipe/config.py`.
 
 ### Automatic
 
-Install the watcher one time. It is a macOS LaunchAgent that runs only when a volume mounts or unmounts under `/Volumes`.
+`disc-install` offers to install the watcher. You can also install it by hand. It is a macOS LaunchAgent that runs only when a volume mounts or unmounts under `/Volumes`.
 
 ```
 disc-watch --install

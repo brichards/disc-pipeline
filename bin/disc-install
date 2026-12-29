@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Set up the pipeline on this Mac.
+
+disc-install finds the missing tools and offers to install them, asks for the
+settings, and offers to add the commands to your PATH and to install the
+watcher. You can run it again to change a setting.
+"""
+
+import argparse
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from discpipe import config, notify
+
+BIN = Path(__file__).resolve().parent
+
+MAKEMKV_URL = "https://www.makemkv.com/download/"
+TRANSCODER = "transcode-video.rb"
+TRANSCODER_URL = ("https://raw.githubusercontent.com/lisamelton/video_transcoding/"
+                  f"master/{TRANSCODER}")
+
+# The command that shows a tool is present, and the Homebrew arguments to install it.
+HOMEBREW = {
+    "ffmpeg": ["ffmpeg"],
+    "HandBrakeCLI": ["handbrake"],
+    "claude": ["--cask", "claude-code"],
+}
+OPTIONAL = ("claude",)
+
+QUESTIONS = {
+    "DISC_PIPELINE_ROOT": "Work folder for ripped discs",
+    "DISC_PIPELINE_NAS": "Media library",
+    "DISC_PIPELINE_MOVIES": "Folder for movies in the library",
+    "DISC_PIPELINE_TV": "Folder for TV shows in the library",
+    "DISC_PIPELINE_TITLES": f"Titles to rip ({', '.join(config.TITLE_CHOICES)})",
+}
+
+EXAMPLES = """Examples:
+  disc-install          # set up the pipeline, or change a setting
+  disc-install --check  # list the missing tools, and change nothing
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true",
+                        help="list the missing tools, and change nothing")
+    args = parser.parse_args()
+
+    missing = _missing()
+    if args.check:
+        return 1 if set(missing) - set(OPTIONAL) else 0
+    try:
+        _install_tools(missing)
+        _settings()
+        _path()
+        if _yes("\nInstall the watcher, which starts the pipeline when you insert a disc?"):
+            subprocess.run([str(BIN / "disc-watch"), "--install"], check=False)
+    except (EOFError, KeyboardInterrupt):
+        notify.say("\nStopped. To continue, run disc-install again.")
+        return 1
+    return 0
+
+
+def _yes(question):
+    return input(f"{question} y/n (Enter for yes): ").strip().lower() in ("", "y", "yes")
+
+
+def _missing():
+    missing = [tool for tool in (*HOMEBREW, TRANSCODER) if shutil.which(tool) is None]
+    if not config.MAKEMKVCON.exists():
+        missing.insert(0, "MakeMKV")
+    notify.say("Tools:")
+    for tool in ("MakeMKV", *HOMEBREW, TRANSCODER):
+        state = "found" if tool not in missing else "missing"
+        if state == "missing" and tool in OPTIONAL:
+            state = "missing (optional)"
+        notify.say(f"  {tool:<20} {state}")
+    return missing
+
+
+def _install_tools(missing):
+    if "MakeMKV" in missing:
+        notify.say(f"\nDownload MakeMKV from {MAKEMKV_URL}")
+    missing = [tool for tool in missing if tool != "MakeMKV"]
+    if not missing:
+        return
+    brew = shutil.which("brew")
+    if not brew:
+        notify.say("\nTo install the other tools, install Homebrew from https://brew.sh, "
+                   "then run disc-install again.")
+        return
+
+    commands = [["brew", "install", *HOMEBREW[tool]] for tool in missing if tool in HOMEBREW]
+    if TRANSCODER in missing:
+        target = str(Path(brew).parent / TRANSCODER)
+        commands += [["curl", "-fsSL", "-o", target, TRANSCODER_URL],
+                     ["chmod", "+x", target]]
+    notify.say("")
+    for command in commands:
+        notify.say(f"  {shlex.join(command)}")
+    if not _yes("Run these commands to install the missing tools?"):
+        return
+    for command in commands:
+        if subprocess.run(command, check=False).returncode != 0:
+            notify.say(f"! Failed: {shlex.join(command)}")
+            break
+    notify.say("")
+    _missing()
+
+
+def _settings():
+    notify.say("\nSettings (Enter to keep the value in brackets):")
+    settings = {}
+    for name, question in QUESTIONS.items():
+        default = config.SETTINGS[name]
+        if name == "DISC_PIPELINE_ROOT":
+            default = _default_root()
+        value = input(f"  {question} [{default}]: ").strip() or default
+        while name == "DISC_PIPELINE_TITLES" and value not in config.TITLE_CHOICES:
+            value = input(f"  {question} [{default}]: ").strip() or default
+        if name in ("DISC_PIPELINE_ROOT", "DISC_PIPELINE_NAS"):
+            value = _short(Path(value).expanduser().absolute())
+        settings[name] = value
+
+    if settings != config.read_file(config.FILE):
+        config.FILE.parent.mkdir(parents=True, exist_ok=True)
+        config.FILE.write_text("".join(
+            f"# {QUESTIONS[name]}\n{name}={value}\n" for name, value in settings.items()),
+            encoding="utf-8")
+    notify.say(f"\nSettings: {_short(config.FILE)}")
+    for name in settings:
+        if name in os.environ:
+            notify.say(f"! {name} is also set in your shell, and overrides the file")
+    _link(Path(settings["DISC_PIPELINE_ROOT"]).expanduser())
+
+
+def _default_root():
+    """Give the current work folder, or for a first install, the current directory."""
+    here = Path.cwd()
+    if (config.FILE.exists() or config.LEDGER.exists() or "DISC_PIPELINE_ROOT" in os.environ
+            or here == Path.home() or BIN.parent in (here, *here.parents)):
+        return config.SETTINGS["DISC_PIPELINE_ROOT"]
+    return _short(here)
+
+
+def _short(path):
+    path = Path(path)
+    return f"~/{path.relative_to(Path.home())}" if Path.home() in path.parents else str(path)
+
+
+def _link(root):
+    """Put a link to the config file in the work folder."""
+    root.mkdir(parents=True, exist_ok=True)
+    link = root / config.FILE.name
+    if link.is_symlink():
+        link.unlink()
+    if link.exists():
+        notify.say(f"! {_short(link)} is a different file, so there is no link to the settings")
+        return
+    link.symlink_to(config.FILE)
+    notify.say(f"Link:     {_short(link)}")
+
+
+def _path():
+    found = shutil.which("disc-run")
+    if found and Path(found).resolve() == BIN / "disc-run":
+        return
+    profile, line = _profile()
+    notify.say(f"\nTo run the commands from any folder, your shell needs this line:\n  {line}")
+    if profile is None:
+        answer = input("Config file of your shell (Enter to skip): ").strip()
+        if not answer:
+            return
+        profile = Path(answer).expanduser()
+    text = profile.read_text(encoding="utf-8") if profile.exists() else ""
+    if line in text:
+        notify.say(f"It is in {_short(profile)}. Open a new terminal window to use it.")
+        return
+    if not _yes(f"Add it to {_short(profile)}?"):
+        return
+    profile.parent.mkdir(parents=True, exist_ok=True)
+    with open(profile, "a", encoding="utf-8") as fh:
+        fh.write(("\n" if text and not text.endswith("\n") else "") + line + "\n")
+    notify.say("Open a new terminal window to use it.")
+
+
+def _profile():
+    """Give the config file of the login shell, or None, and the line to add to it."""
+    shell = Path(os.environ.get("SHELL", "")).name
+    home = Path.home()
+    line = f'export PATH="$PATH:{BIN}"'
+    if shell == "zsh":
+        return home / ".zshrc", line
+    if shell == "bash":
+        # bash reads only the first of these files that exists.
+        names = (".bash_profile", ".bash_login", ".profile")
+        found = [home / name for name in names if (home / name).exists()]
+        return (found or [home / names[0]])[0], line
+    if shell == "fish":
+        return home / ".config/fish/config.fish", f'fish_add_path --append "{BIN}"'
+    return None, line
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
