@@ -43,7 +43,7 @@ def test_a_finished_transcode_lands_under_its_final_name(monkeypatch, disc):
     source, out_dir, staging = disc
     fake_transcoder(monkeypatch)
 
-    code, destination = transcode.run(source, out_dir, "transcode-video.rb", staging)
+    code, destination = transcode.run(source, out_dir, staging)
 
     assert code == 0
     assert destination.read_bytes() == b"complete"
@@ -54,7 +54,7 @@ def test_a_killed_transcode_leaves_nothing_under_the_final_name(monkeypatch, dis
     source, out_dir, staging = disc
     fake_transcoder(monkeypatch, exit_code=-15, writes=b"truncat")
 
-    code, destination = transcode.run(source, out_dir, "transcode-video.rb", staging)
+    code, destination = transcode.run(source, out_dir, staging)
 
     assert code == -15
     assert not destination.exists()
@@ -68,7 +68,7 @@ def test_a_partial_left_by_a_killed_run_does_not_block_the_next(monkeypatch, dis
     (staging / "Film (1997).mkv").write_bytes(b"truncat")
     fake_transcoder(monkeypatch)
 
-    code, destination = transcode.run(source, out_dir, "transcode-video.rb", staging)
+    code, destination = transcode.run(source, out_dir, staging)
 
     assert code == 0
     assert destination.read_bytes() == b"complete"
@@ -81,7 +81,7 @@ def test_redo_replaces_a_finished_output(monkeypatch, disc):
     (out_dir / "Film (1997).mkv").write_bytes(b"old")
     fake_transcoder(monkeypatch)
 
-    code, destination = transcode.run(source, out_dir, "transcode-video.rb", staging)
+    code, destination = transcode.run(source, out_dir, staging)
 
     assert code == 0
     assert destination.read_bytes() == b"complete"
@@ -129,7 +129,7 @@ def test_disc_transcode_runs_the_transcoder_in_staging(monkeypatch, script, tmp_
     source.write_bytes(b"source")
     out_dir = tmp_path / "transcoded" / "Film (1997)"
     item = {"file": "Film-00.mkv", "new_name": "Film (1997).mkv"}
-    todo = [({"item": item}, source, "transcode-video.rb", {"height": 1080, "seconds": 0})]
+    todo = [({"item": item}, source, {"height": 1080, "seconds": 0})]
 
     failures = stage._transcode_all(todo, out_dir, {"items": [item]}, tmp_path,
                                     Namespace(quiet=True))
@@ -151,11 +151,27 @@ def test_only_an_interlaced_title_is_deinterlaced(monkeypatch, script, tmp_path,
     item = {"file": "a.mkv", "new_name": source.name}
     info = {"height": height, "seconds": 6000}
 
-    stage._transcode_all([({"item": item}, source, transcode.route(height), info)],
+    stage._transcode_all([({"item": item}, source, info)],
                          tmp_path / "transcoded", {"items": [item]}, tmp_path,
                          Namespace(quiet=True))
 
     assert ("decomb" in seen["command"]) is deinterlaced
+
+
+@pytest.mark.parametrize("height, hevc", [(480, False), (1080, False), (2160, True)])
+def test_4k_keeps_its_resolution(monkeypatch, script, tmp_path, height, hevc):
+    """The default mode of transcode-video.rb scales a 4K title down to 1080p."""
+    stage = script("disc-transcode")
+    seen = fake_transcoder(monkeypatch)
+    source = tmp_path / "Film (1997).mkv"
+    source.write_bytes(b"source")
+    item = {"file": "a.mkv", "new_name": source.name}
+
+    stage._transcode_all([({"item": item}, source, {"height": height, "seconds": 0})],
+                         tmp_path / "transcoded", {"items": [item]}, tmp_path,
+                         Namespace(quiet=True))
+
+    assert ("hevc" in seen["command"]) is hevc
 
 
 def test_disc_ship_never_takes_staging_for_the_movie(script, tmp_path):

@@ -1,7 +1,7 @@
-"""Choose a transcoder for a file, and run it.
+"""Run transcode-video.rb on a file.
 
-Both transcoders write their output into the current working directory, with
-the base name of the input. Neither one writes over a file that exists.
+It writes its output into the current working directory, with the base name of
+the input. It does not write over a file that exists.
 """
 
 import contextlib
@@ -12,8 +12,7 @@ from pathlib import Path
 
 from . import probe, proc, ship
 
-SD_HD = "transcode-video.rb"
-UHD = "hevc-transcode.rb"
+SCRIPT = "transcode-video.rb"
 
 COMMON_ARGS = ["--add-subtitle", "all"]
 
@@ -22,9 +21,9 @@ COMMON_ARGS = ["--add-subtitle", "all"]
 DEINTERLACE_ARGS = ["--extra", "comb-detect", "--extra", "decomb"]
 COMBED_MINIMUM = 0.02
 
-# The transcoders run HandBrakeCLI. Without it, they fail on each file, not at
-# the start.
-REQUIRED = ("HandBrakeCLI", "ffprobe")
+# transcode-video.rb runs HandBrakeCLI. Without it, the script fails on each
+# file, not at the start.
+REQUIRED = (SCRIPT, "HandBrakeCLI", "ffprobe")
 
 
 # A disc does not carry AAC. Blu-ray permits LPCM, Dolby Digital, DD+, DTS,
@@ -70,23 +69,21 @@ def adopt_encoded(source, out_dir, staging):
     return destination
 
 
-def route(height):
-    return UHD if (height or 0) > 1080 else SD_HD
+def mode_args(height):
+    """The default mode is 8-bit H.264, and it scales 4K down to 1080p."""
+    return ["--mode", "hevc"] if (height or 0) > 1080 else []
 
 
 def deinterlace_args(source, info):
     """A 4K disc cannot have interlaced video."""
-    if route(info["height"]) == UHD:
+    if (info["height"] or 0) > 1080:
         return []
     share = probe.combed(source, info["seconds"])
     return DEINTERLACE_ARGS if share >= COMBED_MINIMUM else []
 
 
-def missing_tools(script):
-    absent = [t for t in REQUIRED if shutil.which(t) is None]
-    if shutil.which(script) is None:
-        absent.append(script)
-    return absent
+def missing_tools():
+    return [t for t in REQUIRED if shutil.which(t) is None]
 
 
 def output_for(source, out_dir):
@@ -104,14 +101,14 @@ def percent(line):
     return int((100 * (int(match[1]) - 1) + float(match[3])) / int(match[2]))
 
 
-def run(source, out_dir, script, staging, extra_args=(), on_line=None):
+def run(source, out_dir, staging, extra_args=(), on_line=None):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     destination = output_for(source, out_dir)
     staged = _staged(source, staging)
 
     code = proc.stream(
-        [script, str(Path(source).resolve()), *COMMON_ARGS, *extra_args],
+        [SCRIPT, str(Path(source).resolve()), *COMMON_ARGS, *extra_args],
         on_line,
         cwd=staged.parent,
     )

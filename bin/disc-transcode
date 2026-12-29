@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Transcode the titles that the review kept, into transcoded/.
 
-transcode-video.rb encodes a title of 1080p or less, and hevc-transcode.rb
-encodes a title above 1080p. Each output keeps all subtitle tracks. An
-interlaced title is deinterlaced.
+transcode-video.rb encodes a title of 1080p or less as H.264, and a title above
+1080p as HEVC. Each output keeps all subtitle tracks. An interlaced title is
+deinterlaced.
 
 The output has the shape that disc-ship copies: a bare file for a lone feature,
 or a movie folder for any other output. Each file has its own
@@ -72,7 +72,6 @@ def main():
         if not info:
             notify.say(f"  skip  {source.name}: unreadable")
             continue
-        script = transcode.route(info["height"])
         destination = transcode.output_for(source, out_dir)
         done = keeper["item"].get("transcode", {}).get("status") == "done"
 
@@ -90,7 +89,7 @@ def main():
             continue
         if done:
             notify.say(f"  redo  {source.name}  (marked done, output missing)")
-        todo.append((keeper, source, script, info))
+        todo.append((keeper, source, info))
 
     planlib.save(plan, work_dir)
 
@@ -98,15 +97,13 @@ def main():
         notify.say("\nEverything is already transcoded.")
         return _finish(plan, work_dir, slug, out_dir)
 
-    absent = set()
-    for _, _, script, _ in todo:
-        absent |= set(transcode.missing_tools(script))
+    absent = transcode.missing_tools()
     if absent:
-        notify.fail("missing tools: " + ", ".join(sorted(absent)))
+        notify.fail("missing tools: " + ", ".join(absent))
 
     notify.say("")
-    for _, source, script, info in todo:
-        notify.say(f"  {script:<20} {source.name}  ({info['height']}p)")
+    for _, source, info in todo:
+        notify.say(f"  {source.name}  ({info['height']}p)")
 
     if args.dry_run:
         notify.say("\nDry run -- nothing transcoded.")
@@ -165,8 +162,8 @@ def _folder_name(features, plan, fallback):
 def _transcode_all(todo, out_dir, plan, work_dir, args):
     slug = work_dir.name
     failures = 0
-    for index, (keeper, source, script, info) in enumerate(todo, 1):
-        notify.say(f"\n[{index}/{len(todo)}] {script} {source.name}")
+    for index, (keeper, source, info) in enumerate(todo, 1):
+        notify.say(f"\n[{index}/{len(todo)}] {source.name}")
         started = time.time()
         step = f"Transcoding file {index} of {len(todo)}"
         locks.report(locks.CPU, slug, step)
@@ -175,7 +172,8 @@ def _transcode_all(todo, out_dir, plan, work_dir, args):
         if extra:
             notify.say("      interlaced -- removing the combing")
         code, destination = transcode.run(
-            source, out_dir, script, transcode.staging_for(work_dir), extra,
+            source, out_dir, transcode.staging_for(work_dir),
+            transcode.mode_args(info["height"]) + extra,
             on_line=lambda line, step=step: _progress(line, slug, step, args.quiet),
         )
         elapsed = int(time.time() - started)
