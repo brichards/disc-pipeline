@@ -99,25 +99,37 @@ def copies(records):
     return copy_of
 
 
-def select_feature(titles, expected_seconds=None):
-    candidates = [t for t in titles if t.seconds >= config.FEATURE_MIN_SECONDS]
-    if not candidates:
-        return None
+def features(records):
+    """Give the longest title, and each title within 5% of its runtime."""
+    films = [r for r in records if r["seconds"] >= config.FEATURE_MIN_SECONDS]
+    longest = max((r["seconds"] for r in films), default=0)
+    return [r for r in films if r["seconds"] >= 0.95 * longest]
 
-    if expected_seconds:
-        scored = sorted(candidates, key=lambda t: abs(t.seconds - expected_seconds))
-        best = scored[0]
-        if abs(best.seconds - expected_seconds) <= 90:
-            runners = [t for t in scored[1:] if abs(t.seconds - expected_seconds) <= 90]
-            if not runners:
-                return best
-        return None
 
-    longest = max(candidates, key=lambda t: t.seconds)
-    others = [t for t in candidates if t is not longest]
-    if any(t.seconds >= 0.95 * longest.seconds for t in others):
-        return None
-    return longest
+def skips(records, choice):
+    """Give the reason to skip each title that the choice leaves out.
+
+    A copyright notice has no audio track. If more than one title can be the
+    feature, "feature" and "extras" skip all of them.
+    """
+    reasons = {r["index"]: "no audio" for r in records if not r["audio_tracks"]}
+    heard = [r for r in records if r["index"] not in reasons]
+    reasons.update((index, f"copy of title {best}")
+                   for index, best in copies(heard).items())
+    if choice == "all":
+        return reasons
+
+    left = [r for r in heard if r["index"] not in reasons]
+    films = features(left)
+    for record in left:
+        if record not in films:
+            if choice == "feature":
+                reasons[record["index"]] = "not the feature"
+        elif len(films) > 1:
+            reasons[record["index"]] = "can be the feature"
+        elif choice == "extras":
+            reasons[record["index"]] = "the feature"
+    return reasons
 
 
 def summarize(titles, min_length):

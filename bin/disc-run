@@ -210,9 +210,9 @@ def _unqueued_disc():
             fingerprint = disc.fingerprint(mount, kind)
         except (OSError, ValueError):
             continue
-        if manifest.ledger_find(fingerprint):
-            continue
         slug = disc.slugify(mount.name, fingerprint)
+        if manifest.blocked(fingerprint, slug):
+            continue
         if not (config.ROOT / slug / "manifest.json").exists():
             return slug
     return None

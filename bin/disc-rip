@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Scan the disc in the drive, rip each title over the minimum length, and eject the disc.
 
-disc-rip does not choose extras. disc-identify names the titles after the rip.
+--titles feature rips only the feature, and --titles extras rips only the extras.
+If more than one title can be the feature, "feature" holds the disc until you choose.
+DISC_PIPELINE_TITLES sets the default for each disc.
+disc-identify names the titles after the rip.
 
-If a Blu-ray lists a title more than once, disc-rip rips one copy. --titles
-overrides this choice.
+disc-rip skips a title with no audio, for example a copyright notice. If a
+Blu-ray lists a title more than once, disc-rip rips one copy. To rip a skipped
+title, give its number or its playlist to --titles.
 
-A disc that is already in the ledger is skipped. A decoy disc is held until you
+After a rip of only the feature or only the extras, a second rip takes the rest.
+A disc with nothing left to rip is skipped. A decoy disc is held until you
 choose its playlist with --titles. A rip with read errors stays in the drive
 until disc-verify checks it.
 """
@@ -23,6 +28,8 @@ from discpipe import config, disc, drainer, locks, makemkv, manifest, notify, pr
 EXAMPLES = """Examples:
   disc-rip                      # rip the disc in the drive
   disc-rip sample-movie-f49b43  # rip this disc only, if it is in the drive
+  disc-rip --titles feature     # rip only the feature
+  disc-rip --titles extras      # rip only the extras
   disc-rip --titles 0,2         # rip only titles 0 and 2
   disc-rip --titles 00800.mpls  # rip only this playlist
   disc-rip --dry-run            # scan the disc, and rip nothing
@@ -47,8 +54,8 @@ def main():
     parser.add_argument("--wait", action="store_true",
                         help="block for the drive lock instead of stepping aside")
     parser.add_argument("--titles", metavar="LIST",
-                        help="rip only these titles, by number or playlist, and "
-                             "record the choice for the disc")
+                        help="rip all, feature, extras, or a list of titles by "
+                             "number or playlist, and record the choice for the disc")
     args = parser.parse_args()
 
     try:
@@ -61,9 +68,13 @@ def main():
     if args.target:
         discs = [d for d in discs if _slug(*d) == args.target]
         if not discs and args.titles:
-            data = manifest.find(args.target)
+            data = (manifest.find(args.target)
+                    or manifest.ledger_find(args.target, key="slug"))
             if data is None:
-                notify.fail(f"no queue entry named {args.target!r}")
+                notify.fail(f"no disc named {args.target!r}")
+            reason = manifest.blocked(data["fingerprint"], args.target, args.titles)
+            if reason and not args.force:
+                notify.fail(f"{args.target}: {reason}")
             _choose_titles(data, args)
             notify.say(f"Insert {args.target} to rip it.")
             return 0
@@ -84,17 +95,24 @@ def main():
 
 
 def _choose_titles(data, args):
+    choice = args.titles
+    if choice not in config.TITLE_CHOICES:
+        choice = _listed_titles(data, choice)
+    if not args.dry_run:
+        manifest.overrides_set(data["fingerprint"], choice, note="disc-rip --titles")
+    return choice
+
+
+def _listed_titles(data, names):
     titles = _stored_titles(data)
     chosen = []
-    for name in filter(None, map(str.strip, args.titles.split(","))):
+    for name in filter(None, map(str.strip, names.split(","))):
         found = [_source(t) for t in titles if name in (str(t.index), t.source_file)]
         if not found:
             for title in titles:
                 notify.say(f"  {_describe(title)}")
             notify.fail(f"{data['slug']} has no title {name}")
         chosen += found
-    if not args.dry_run:
-        manifest.overrides_set(data["fingerprint"], chosen, note="disc-rip --titles")
     return chosen
 
 
@@ -113,13 +131,9 @@ def _run(args, discs):
     label = mount.name
     slug = disc.slugify(label, fingerprint)
 
-    seen = manifest.ledger_find(fingerprint)
-    if seen and not args.force:
-        notify.say(
-            f"Already ripped {seen.get('first_seen', '?')}"
-            f" as {seen.get('shipped_as') or seen.get('slug')}."
-            f" Use --force to rip again."
-        )
+    reason = manifest.blocked(fingerprint, slug, args.titles)
+    if reason and not args.force:
+        notify.say(reason)
         _eject(mount, args)
         return 0
 
@@ -156,18 +170,24 @@ def _run(args, discs):
         _report(candidates, data["triage"])
 
     if args.titles:
-        chosen = _choose_titles(data, args)
+        choice = _choose_titles(data, args)
     else:
-        chosen = manifest.overrides_load().get(fingerprint, {}).get("titles")
-    if chosen:
-        missing = set(chosen) - {_source(t) for t in candidates}
+        choice = manifest.title_choice(fingerprint)
+    if choice in config.TITLE_CHOICES and not args.force:
+        choice = manifest.titles_left(fingerprint, choice)
+    data["rip"]["titles"] = choice
+    shipped_as = (manifest.ledger_find(fingerprint) or {}).get("shipped_as")
+    if shipped_as and not args.force:
+        data["movie_folder"] = _movie_folder(shipped_as)
+    if choice not in config.TITLE_CHOICES:
+        missing = set(choice) - {_source(t) for t in candidates}
         if missing:
             reason = f"chosen titles not on this disc: {', '.join(sorted(missing))}"
             _park(data, reason, mount, args)
             notify.alert("Rip held", f"{label}: {reason}")
             return 1
         notify.say("Ripping only the titles chosen for this disc.")
-        candidates = [t for t in candidates if _source(t) in chosen]
+        candidates = [t for t in candidates if _source(t) in choice]
     elif data["triage"]["obfuscated"]:
         reason = (
             f"{data['triage']['decoy_cluster_size']} near-identical "
@@ -179,12 +199,17 @@ def _run(args, discs):
                    f"disc-rip {slug} --titles FILE")
         return 1
     else:
-        copy_of = triage.copies(data["titles"])
+        skip = triage.skips(data["titles"], choice)
         for title in candidates:
-            if title.index in copy_of:
-                notify.say(f"  skip  {_describe(title)}  "
-                           f"(copy of title {copy_of[title.index]})")
-        candidates = [t for t in candidates if t.index not in copy_of]
+            if title.index in skip:
+                notify.say(f"  skip  {_describe(title)}  ({skip[title.index]})")
+        candidates = [t for t in candidates if t.index not in skip]
+        if not candidates:
+            reason = f"no title to rip with --titles {choice}"
+            _park(data, reason, mount, args)
+            notify.alert("Rip held", f"{label}: {reason}")
+            notify.say(f"To rip a skipped title: disc-rip {slug} --titles LIST")
+            return 1
 
     raw_dir = manifest.subdir(slug, "raw")
     records = {_title_key(r): r for r in data["titles"]}
@@ -371,12 +396,16 @@ def _held_for_space(data):
             and data.get("held_stage") == "rip")
 
 
+def _movie_folder(shipped_as):
+    return Path(shipped_as).name.removesuffix(".mkv").split(" {")[0]
+
+
 def _stored_titles(data):
     return [makemkv.Title(index=r["index"], chapters=r["chapters"], seconds=r["seconds"],
                           duration=r["duration"], size_bytes=r["size_bytes"],
                           source_file=r["source_file"], segment_map=r["segment_map"],
                           output_name=r["output_name"])
-            for r in data["titles"]]
+            for r in data.get("titles", [])]
 
 
 def _finish(data, done, failed, skipped, mount, args):
@@ -428,16 +457,20 @@ def _finish(data, done, failed, skipped, mount, args):
 
 
 def _record_in_ledger(data):
-    if manifest.ledger_find(data["fingerprint"]):
-        return
-    manifest.ledger_append({
-        "fingerprint": data["fingerprint"],
-        "label": data["label"],
-        "disc_type": data["disc_type"],
-        "slug": data["slug"],
-        "first_seen": data["created"],
-        "shipped_as": None,
-    })
+    choice = data["rip"]["titles"]
+    entry = manifest.ledger_find(data["fingerprint"])
+    if entry is None:
+        manifest.ledger_append({
+            "fingerprint": data["fingerprint"],
+            "label": data["label"],
+            "disc_type": data["disc_type"],
+            "slug": data["slug"],
+            "first_seen": data["created"],
+            "shipped_as": None,
+            "ripped": choice if isinstance(choice, str) else ",".join(choice),
+        })
+    elif manifest.titles_left(data["fingerprint"], choice):
+        manifest.ledger_append({**entry, "ripped": "all"})
 
 
 def _title_record(title):

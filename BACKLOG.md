@@ -3,10 +3,6 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
-## Remove triage.select_feature
-
-`triage.select_feature` has no caller in `bin/`, `discpipe/` or `tests/`.
-
 ## Show the correct retry command in disc-status
 
 For each retryable hold, `disc-status` shows `disc-rip` as the command. A
@@ -14,6 +10,15 @@ retryable hold can also come from `disc-identify`, when the agent is not
 available, or from `disc-ship`, when the NAS is not mounted. `held_stage`
 records the stage. The code shows this problem. Nobody has seen it in
 operation.
+
+## Rip a damaged disc again after disc-verify
+
+When a title does not decode, `disc-verify` tells you to clean the disc, insert
+it again, and run `disc-rip --redo`. That command does not work. The disc is
+already in the ledger, so the watcher ejects it, and `disc-rip` refuses it
+without `--force`. `disc-rip --redo --force` works only while the disc stays in
+the drive, and it rips each title again, not only the damaged ones. A simulated
+disc shows this problem. Nobody has seen it in operation.
 
 ## CONTRIBUTING
 

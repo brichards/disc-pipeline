@@ -4,8 +4,8 @@
 transcode-video.rb encodes a title of 1080p or less, and hevc-transcode.rb
 encodes a title above 1080p. Each output keeps all subtitle tracks.
 
-The output has the shape that disc-ship copies: a movie folder when more than
-one file ships, or a bare file for a lone feature. Each file has its own
+The output has the shape that disc-ship copies: a bare file for a lone feature,
+or a movie folder for any other output. Each file has its own
 status, so a new run transcodes only the files that are not complete. --redo
 transcodes each file again.
 """
@@ -54,17 +54,15 @@ def main():
 
     features = [k for k in keepers if k["action"] == planlib.FEATURE]
     extras = [k for k in keepers if k["action"] != planlib.FEATURE]
-    folder = _folder_name(features, plan, name)
+    folder = (manifest.load(slug).get("movie_folder")
+              or _movie_folder(features, extras, plan, name))
     out_root = work_dir / "transcoded"
-
-    # Plex needs a movie folder for extras and for a second edition. Two bare
-    # files in Movies/ show as two movies.
-    out_dir = out_root / folder if len(keepers) > 1 else out_root
+    out_dir = out_root / folder if folder else out_root
 
     notify.say(f"\n{plan.get('title', name)} -- {len(features)} feature(s), "
                f"{len(extras)} extra(s)")
     notify.say(f"Output: {out_dir}"
-               + ("" if len(keepers) > 1 else "  (bare file -- single title)"))
+               + ("" if folder else "  (bare file -- single title)"))
 
     todo = []
     for keeper in keepers:
@@ -136,6 +134,17 @@ def _keepers(plan, media_dir):
         out.append({"item": item, "path": path, "action": action})
     out.sort(key=lambda k: 0 if k["action"] == planlib.FEATURE else 1)
     return out
+
+
+def _movie_folder(features, extras, plan, fallback):
+    """Plex needs a movie folder for an extra and for a second edition.
+
+    A bare extra in Movies/ shows as a movie. Two bare editions show as two
+    movies.
+    """
+    if extras or len(features) > 1:
+        return _folder_name(features, plan, fallback)
+    return None
 
 
 def _folder_name(features, plan, fallback):

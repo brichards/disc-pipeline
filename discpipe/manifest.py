@@ -119,7 +119,7 @@ def ledger_append(entry):
         fh.write(json.dumps(entry) + "\n")
 
 
-def ledger_find(fingerprint):
+def ledger_find(value, key="fingerprint"):
     if not config.LEDGER.exists():
         return None
     match = None
@@ -132,9 +132,44 @@ def ledger_find(fingerprint):
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if entry.get("fingerprint") == fingerprint:
+            if entry.get(key) == value:
                 match = entry
     return match
+
+
+OTHER_TITLES = {"feature": "extras", "extras": "feature"}
+
+
+def titles_left(fingerprint, choice=None):
+    """Give the choice to rip, or None if the ledger has all of it.
+
+    With no choice, use the recorded choice for the disc, or else the default.
+    """
+    choice = choice or title_choice(fingerprint)
+    entry = ledger_find(fingerprint)
+    if entry is None:
+        return choice
+    other = OTHER_TITLES.get(entry.get("ripped"))
+    return other if choice in (other, "all") else None
+
+
+def blocked(fingerprint, slug, choice=None):
+    """Give the reason not to rip a disc that is in the ledger, or None."""
+    entry = ledger_find(fingerprint)
+    if entry is None:
+        return None
+    if not titles_left(fingerprint, choice):
+        other = OTHER_TITLES.get(entry.get("ripped"))
+        if other:
+            return (f"Already ripped, {entry['ripped']} only. "
+                    f"For the rest: disc-rip {slug} --titles {other}")
+        return (f"Already ripped as {entry.get('shipped_as') or entry.get('slug')}. "
+                "Use disc-rip --force to rip it again.")
+    data = find(slug)
+    if data and data.get("rip", {}).get("exit_code") == 0:
+        return ("The first rip is still in the queue. After it ships, finish it with "
+                "disc-cleanup, then insert the disc again.")
+    return None
 
 
 def overrides_load():
@@ -145,6 +180,10 @@ def overrides_load():
             return json.load(fh)
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+def title_choice(fingerprint):
+    return overrides_load().get(fingerprint, {}).get("titles") or config.TITLES
 
 
 def overrides_set(fingerprint, titles, note=""):

@@ -10,11 +10,11 @@ disc-watch            # run one check by hand
 
 | Flag | Effect |
 | --- | --- |
-| `--install` | Write the LaunchAgent to `~/Library/LaunchAgents`, and load it. Run it again if your `PATH` or the install location changes |
+| `--install` | Write the LaunchAgent to `~/Library/LaunchAgents`, and load it. Run it again if your `PATH`, a `DISC_PIPELINE_` variable, or the install location changes |
 | `--uninstall` | Unload and remove the LaunchAgent |
 | `--status` | Show whether the LaunchAgent is loaded |
 
 Notes:
 
-- A disc that is already in the ledger is ejected.
+- A disc with nothing left to rip is ejected. A disc whose first rip is still in the queue is also ejected. See [Second rip](disc-rip.md#second-rip).
 - If a session is already open, the session finds the disc on its next pass.

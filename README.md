@@ -50,7 +50,7 @@ Media files follow [Plex's naming rules](https://support.plex.tv/articles/naming
 
 - Features: `Title (Year).mkv`
 - Editions: `Title (Year) {edition-Name}.mkv`. Jellyfin's docs list `-`, `.`, `_` or `[ ]` as version separators and may need a different filename for an edition.
-- Folders: `Title (Year)/`, only when more than one file ships (extras or a second edition). A lone feature ships as a bare file.
+- Folders: `Title (Year)/`, for an extra or a second edition. A lone feature ships as a bare file.
 - Extras: `Descriptive Name-<type>.mkv` in the movie folder. The type is one of `behindthescenes`, `deleted`, `featurette`, `interview`, `scene`, `short`, `trailer` or `other` ([Plex](https://support.plex.tv/articles/local-files-for-trailers-and-extras/), [Jellyfin](https://jellyfin.org/docs/general/server/media/movies#file-suffix)).
 
 ## Current Limitations
@@ -102,12 +102,20 @@ cp video_transcoding/transcode-video.rb more-video-transcoding/hevc-transcode.rb
 
 If you installed `video_transcoding` as a gem before, run `gem uninstall video_transcoding`. This removes the older commands that the gem put on your `PATH`.
 
-Two environment variables set the locations:
+Three environment variables change the defaults:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DISC_PIPELINE_ROOT` | `~/Movies/Rips` | The work folder of the pipeline, for ripped discs. |
 | `DISC_PIPELINE_NAS` | `/Volumes/Media` | Your media library. Movies ship to `Movies/` in it. |
+| `DISC_PIPELINE_TITLES` | `all` | The [titles to rip](docs/disc-rip.md#title-choices) from each disc: `all`, `feature`, or `extras`. |
+
+The watcher uses the values from its install. After you change a variable, run `disc-watch --install` again:
+
+```
+export DISC_PIPELINE_TITLES=feature
+disc-watch --install
+```
 
 You can change other settings in `discpipe/config.py`.
 
@@ -121,7 +129,7 @@ Install the watcher one time. It is a macOS LaunchAgent that runs only when a vo
 disc-watch --install
 ```
 
-Insert a disc. The watcher starts a `disc-run --watch` session. The session moves the disc through each stage until something needs you, and ejects the disc after its rip. A disc that was already ripped is ejected at once.
+Insert a disc. The watcher starts a `disc-run --watch` session. The session moves the disc through each stage until something needs you, and ejects the disc after its rip. A disc with nothing left to rip is ejected at once.
 
 The session polls every 30 seconds, and starts each stage when the resource for that stage is free. It keeps the Mac awake, and stops when nothing is left to do. A failure posts a macOS notification. To start a session with no disc:
 

@@ -2,7 +2,7 @@
 """Hand a new disc in the drive to a disc-run --watch session.
 
 launchd runs disc-watch when /Volumes changes, from the LaunchAgent that
---install writes. A disc that is already in the ledger is ejected instead. If a
+--install writes. A disc with nothing left to rip is ejected instead. If a
 session is already open, the session finds the disc on its next pass.
 
 If disc-watch does not run, nothing happens when you insert a disc. Start
@@ -43,6 +43,9 @@ PLIST_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>{path}</string>
+    <key>DISC_PIPELINE_ROOT</key><string>{root}</string>
+    <key>DISC_PIPELINE_NAS</key><string>{nas}</string>
+    <key>DISC_PIPELINE_TITLES</key><string>{titles}</string>
   </dict>
 </dict>
 </plist>
@@ -100,9 +103,12 @@ def _check():
 
     label = mount.name
     slug = disc.slugify(label, fingerprint)
-    seen = manifest.ledger_find(fingerprint)
-    if seen:
-        notify.say(f"{label} was already ripped as {seen.get('slug')}.")
+    reason = manifest.blocked(fingerprint, slug)
+    if reason:
+        if manifest.titles_left(fingerprint):
+            notify.alert("Disc ejected", f"{label}: {reason}")
+        else:
+            notify.say(f"{label}: {reason}")
         notify.ejected(mount, disc.eject(mount))
         return 0
 
@@ -121,6 +127,9 @@ def _install():
             # launchd does not give a job the PATH of your shell. The stages need
             # ffmpeg, rsync and the claude CLI on the PATH.
             path=os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+            root=config.ROOT,
+            nas=config.NAS_ROOT,
+            titles=config.TITLES,
         ),
         encoding="utf-8",
     )

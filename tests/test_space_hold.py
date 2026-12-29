@@ -12,12 +12,13 @@ import pytest
 from discpipe import disc, makemkv, manifest
 
 GB = 1000**3
+SOUND = [makemkv.Stream(kind="Audio")]
 FEATURE = makemkv.Title(index=0, seconds=6600, duration="1:50:00", size_bytes=40 * GB,
                         source_file="00800.mpls", segment_map="1",
-                        output_name="Vantage Point-00.mkv")
+                        output_name="Vantage Point-00.mkv", streams=SOUND)
 DECOYS = [makemkv.Title(index=i, seconds=6600, duration="1:50:00", size_bytes=40 * GB,
                         source_file=f"0080{i}.mpls", segment_map=str(i),
-                        output_name=f"Vantage Point-0{i}.mkv")
+                        output_name=f"Vantage Point-0{i}.mkv", streams=SOUND)
           for i in range(3)]
 
 
@@ -77,13 +78,29 @@ def test_once_the_space_is_there_the_stored_titles_are_ripped(rip):
     assert rip.ripped == [FEATURE.index]
 
 
-def test_a_decoy_disc_rips_only_its_override_from_the_stored_titles(rip, monkeypatch):
-    """Hitman's Bodyguard: 202 near-identical titles, one of them correct."""
+@pytest.fixture
+def decoy(rip, monkeypatch):
     rip.titles = DECOYS
     monkeypatch.setattr(rip.triage, "summarize", lambda titles, minimum: {
         "titles_seen": 3, "titles_over_minimum": 3, "longest_seconds": 6600,
         "decoy_cluster_size": 3, "obfuscated": True, "segment_order_consistency": 0.5,
         "classifications": {}})
+    return rip
+
+
+@pytest.mark.parametrize("choice", ["all", "feature", "extras"])
+def test_a_decoy_disc_is_held_until_a_playlist_is_chosen(decoy, choice):
+    decoy.space = 200 * GB
+
+    assert run(decoy, titles=choice) == 1
+
+    assert decoy.ripped == []
+    assert "near-identical" in manifest.load("vantage-point-fp-van")["held_reason"]
+
+
+def test_a_decoy_disc_rips_only_its_override_from_the_stored_titles(decoy):
+    """Hitman's Bodyguard: 202 near-identical titles, one of them correct."""
+    rip = decoy
     manifest.overrides_set("fp-vantage", ["00801.mpls"], note="test")
     run(rip)
     rip.space = 200 * GB
@@ -118,6 +135,79 @@ def test_a_repeated_title_is_ripped_one_time(rip, titles, ripped):
     run(rip, titles=titles)
 
     assert rip.ripped == ripped
+
+
+NOTICE = replace(FEATURE, index=1, seconds=340, source_file="00055.mpls", segment_map="4",
+                 output_name="Vantage Point-01.mkv", streams=[])
+
+
+@pytest.mark.parametrize("titles, ripped", [(None, [0]), ("1", [1])])
+def test_a_title_with_no_audio_is_ripped_only_when_chosen(rip, titles, ripped):
+    rip.titles = [FEATURE, NOTICE]
+    rip.space = 200 * GB
+
+    run(rip, titles=titles)
+
+    assert rip.ripped == ripped
+
+
+EXTRA = replace(FEATURE, index=2, seconds=900, size_bytes=1 * GB, source_file="00100.mpls",
+                segment_map="9", output_name="Vantage Point-02.mkv")
+
+
+@pytest.mark.parametrize("choice, ripped", [("feature", [0]), ("extras", [2]), ("all", [0, 2])])
+def test_a_retry_keeps_the_choice(rip, choice, ripped):
+    rip.titles = [FEATURE, NOTICE, EXTRA]
+    rip.space = 0
+    run(rip, titles=choice)
+    rip.space = 200 * GB
+
+    run(rip)
+
+    assert rip.ripped == ripped
+
+
+def test_the_setting_applies_to_a_disc_with_no_recorded_choice(rip, monkeypatch):
+    monkeypatch.setattr(rip.config, "TITLES", "feature")
+    rip.titles = [FEATURE, EXTRA]
+    rip.space = 200 * GB
+
+    run(rip)
+
+    assert rip.ripped == [0]
+
+
+def test_a_recorded_choice_overrides_the_setting(rip, monkeypatch):
+    monkeypatch.setattr(rip.config, "TITLES", "feature")
+    rip.titles = [FEATURE, EXTRA]
+    rip.space = 0
+    run(rip, titles="extras")
+    rip.space = 200 * GB
+
+    run(rip)
+
+    assert rip.ripped == [2]
+
+
+def test_a_new_choice_replaces_the_recorded_one(rip):
+    rip.titles = [FEATURE, EXTRA]
+    rip.space = 0
+    run(rip, titles="feature")
+    rip.space = 200 * GB
+
+    run(rip, titles="all")
+
+    assert rip.ripped == [0, 2]
+
+
+def test_a_disc_with_no_title_to_rip_is_held(rip):
+    """With no title to rip, disc-rip said that the disc was already ripped."""
+    rip.titles = [NOTICE]
+
+    assert run(rip) == 1
+
+    assert manifest.load("vantage-point-fp-van")["state"] == manifest.HELD
+    assert manifest.ledger_find("fp-vantage") is None
 
 
 def test_a_retry_rips_the_chosen_title_after_makemkv_renumbers_it(rip):
