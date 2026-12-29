@@ -15,16 +15,6 @@ lack web search, so decide how it looks up the release of a disc.
 Note the numbering trap: TheTVDB numbers per segment, Wikipedia per half-hour
 block, and a disc may match either.
 
-## Re-evaluate the UHD routing
-
-`hevc-transcode.rb` comes from `more-video-transcoding`, which its author has
-stopped developing: "all the ratecontrol systems and behaviors here have been
-rolled into the redesigned and rewritten version of `transcode-video.rb`."
-
-So the above-1080p branch in `transcode.route()` may be routing to a
-deprecated script for behavior the current `transcode-video.rb` already has.
-Check what the rewritten script does with UHD before deciding.
-
 ## Stages and folders outside the queue
 
 For discussion. A stage refuses a folder outside the queue. Two functions can

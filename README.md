@@ -68,9 +68,8 @@ macOS, Python 3.9 or later (standard library only), and these tools:
 | --- | --- | --- |
 | [MakeMKV](https://www.makemkv.com) | Rips discs. | `disc-rip` |
 | [FFmpeg](https://ffmpeg.org) | Reads and decodes video, and makes the contact sheets for identification. | `disc-rip`, `disc-verify`, `disc-identify`, `disc-transcode` |
-| [transcode-video.rb](https://github.com/lisamelton/video_transcoding) | Transcodes 1080p and less. | `disc-transcode` |
-| [hevc-transcode.rb](https://github.com/lisamelton/more-video-transcoding) | Transcodes 4K. | `disc-transcode` |
-| [HandBrakeCLI](https://handbrake.fr) | Encodes video for the two transcoder scripts. | `disc-transcode` |
+| [transcode-video.rb](https://github.com/lisamelton/video_transcoding) | Transcodes each title. | `disc-transcode` |
+| [HandBrakeCLI](https://handbrake.fr) | Encodes video for `transcode-video.rb`. | `disc-transcode` |
 | [Claude Code](https://code.claude.com/docs/en/setup) | Identifies each file, and writes a plan to rename or reject it. Optional: you can name the files yourself. | `disc-identify` |
 | rsync (part of macOS) | Copies files to the media library, and compares checksums. | `disc-ship`, `disc-cleanup` |
 
@@ -92,13 +91,12 @@ brew install python ffmpeg handbrake
 brew install --cask makemkv claude-code
 ```
 
-Install the transcoder scripts by hand, not as a gem:
+Install `transcode-video.rb` by hand, not as a gem:
 
 ```
 git clone https://github.com/lisamelton/video_transcoding.git
-git clone https://github.com/lisamelton/more-video-transcoding.git
-chmod +x video_transcoding/*.rb more-video-transcoding/*.rb
-cp video_transcoding/transcode-video.rb more-video-transcoding/hevc-transcode.rb /usr/local/bin/
+chmod +x video_transcoding/*.rb
+cp video_transcoding/transcode-video.rb /usr/local/bin/
 ```
 
 If you installed `video_transcoding` as a gem before, run `gem uninstall video_transcoding`. This removes the older commands that the gem put on your `PATH`.

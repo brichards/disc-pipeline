@@ -1,6 +1,6 @@
 # disc-transcode
 
-Transcode the titles that the review kept, into `transcoded/`. `disc-transcode` uses the video_transcoding tools: `transcode-video.rb` for 1080p and less, and `hevc-transcode.rb` for 4K. The output has the [expected layout](../README.md#file-naming), and keeps all subtitle tracks. An interlaced title is deinterlaced.
+Transcode the titles that the review kept, into `transcoded/`. `disc-transcode` uses `transcode-video.rb`: H.264 for 1080p and less, and HEVC for 4K. The output has the [expected layout](../README.md#file-naming), and keeps all subtitle tracks. An interlaced title is deinterlaced.
 
 ```
 disc-transcode sample-movie-f49b43            # transcode the kept titles
