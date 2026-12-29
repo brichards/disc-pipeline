@@ -182,7 +182,20 @@ def _check_episodes(items, media_type):
     return None
 
 
-def build_prompt(name, media_dir, inventory_file, frames_dir, scratch_dir):
+def _known_shows(shows):
+    if not shows:
+        return ""
+    names = "\n".join(f"- {show}" for show in shows)
+    return f"""
+The library has the show folders below. If the disc is one of these shows, use
+the name of its folder as the show in each file name, also if the spelling is
+different from TheTVDB. A different show with a similar name is not a match.
+
+{names}
+"""
+
+
+def build_prompt(name, media_dir, inventory_file, frames_dir, scratch_dir, shows=()):
     return f"""Identify every file in this rip.
 
 Rip directory: {media_dir}
@@ -201,7 +214,7 @@ The folder is named "{name}", which is a strong hint at the film or show but not
 proof. Confirm it, and set `media_type`. Then look up what this specific disc release actually ships so you
 can match extras by name and runtime.
 
-{NAMING_RULES}
+{NAMING_RULES}{_known_shows(shows)}
 Rules that matter here:
 
 - Do not rename anything. Produce a proposal. A separate reviewed step applies it.

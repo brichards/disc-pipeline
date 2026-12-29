@@ -7,7 +7,7 @@ continue later.
 import json
 import re
 
-from . import agent, evidence, jsonfile, notify, plan as planlib
+from . import agent, evidence, jsonfile, library, notify, plan as planlib
 
 DEFAULT_TYPE = "featurette"
 
@@ -88,6 +88,10 @@ def _ask_show():
     title = ""
     while not title:
         title = _input("Show name: ")
+    folder = library.folder_for(planlib.safe_name(title))
+    if folder != title:
+        notify.say(f"  Using the name {folder}")
+        title = folder
     season = ""
     while not season.isdecimal():
         season = _input("Season (0 for specials): ")

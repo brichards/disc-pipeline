@@ -29,6 +29,7 @@ Notes:
 - If an LLM response is unavailable, the disc is held as retryable.
 - `disc-identify` checks the format of each plan, and that each file in the plan is in the rip. If the plan is unusable, the disc is held for manual review.
 - Episodes get the numbers of the aired order on TheTVDB. A plan with an episode name in a different format is unusable.
+- If the library has a folder for the show, the episodes get the name of that folder. If the library is not mounted, the agent chooses the name.
 - The agent gets the naming rules from `discpipe/agent.py`. No Claude Code skill is necessary.
 - If Claude Code is not on your `PATH`, the disc is held, and `disc-status` shows the `--manual` command.
 
@@ -51,7 +52,7 @@ Edition (Enter for the theatrical version):
 ```
 
 - `f` opens the contact sheets of the title.
-- For a TV show, it asks for the show and the season. Then type `4` for episode 4, `4-5` for a file with two episodes, or `s02e04` for a different season.
+- For a TV show, it asks for the show and the season. If the library has the show under a different spelling, it uses that name. Then type `4` for episode 4, `4-5` for a file with two episodes, or `s02e04` for a different season.
 - `disc-identify` makes the [file names](../README.md#file-naming) from your answers. It replaces `/` and `:`, which a file name cannot have.
 - At the end, you see all the names, and can change the film, the show, or a title before you accept them.
 - A `disc-run` session then applies the names, with no second review.

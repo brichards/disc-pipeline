@@ -39,6 +39,18 @@ def test_the_agent_lock_is_held_while_the_agent_runs(identify):
     assert identify.asked == [False]
 
 
+def test_the_agent_gets_the_shows_of_the_library(identify, tv_library, monkeypatch):
+    (tv_library / "Daniel Tigers Neighborhood").mkdir()
+    prompts = []
+    run = identify.claude.run
+    monkeypatch.setattr(identify.claude, "run",
+                        lambda prompt, **kwargs: prompts.append(prompt) or run(prompt))
+
+    identify.main()
+
+    assert "- Daniel Tigers Neighborhood\n" in prompts[0]
+
+
 def test_a_second_run_steps_aside(identify):
     with locks.hold(locks.AGENT):
         assert identify.main() == 0

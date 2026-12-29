@@ -102,6 +102,13 @@ def test_the_episodes_of_a_show_get_their_season_and_number(answer, tmp_path, sc
     assert script("disc-apply")._auto_blockers(plan["items"]) == []
 
 
+def test_a_show_keeps_the_name_of_its_folder(answer, tmp_path, tv_library):
+    (tv_library / "Batman - Beyond").mkdir()
+    answer("t", "batman: beyond", "2", "4", "y")
+
+    assert names(ask(tmp_path, FILES[:1])) == [("episode", "Batman - Beyond - s02e04.mkv")]
+
+
 def test_a_change_from_movie_to_show_asks_for_the_titles_again(answer, tmp_path):
     answer("", "Firefly", "2002", "", "m", "e", "Gag Reel", "other",
            "t", "t", "Firefly", "1", "3", "y")
