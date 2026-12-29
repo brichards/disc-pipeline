@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from discpipe import agent, drainer, evidence, locks, manifest, notify, plan as planlib
+from discpipe import agent, claude, drainer, evidence, locks, manifest, notify, plan as planlib
 
 
 EXAMPLES = """Examples:
@@ -36,7 +36,7 @@ def main():
                         help="queue slug or disc folder; defaults to the current directory")
     parser.add_argument("--refresh-frames", action="store_true",
                         help="rebuild contact sheets even if they exist")
-    parser.add_argument("--timeout", type=int, default=agent.DEFAULT_TIMEOUT)
+    parser.add_argument("--timeout", type=int, default=claude.DEFAULT_TIMEOUT)
     parser.add_argument("--model", default=None)
     parser.add_argument("--frames-only", action="store_true",
                         help="build the inventory and sheets, skip the agent")
@@ -46,7 +46,7 @@ def main():
 
     if not all(shutil.which(tool) for tool in ("ffprobe", "ffmpeg")):
         notify.fail("ffmpeg and ffprobe are required")
-    if not (args.frames_only or args.from_log) and not agent.available():
+    if not (args.frames_only or args.from_log) and not claude.available():
         notify.fail("the claude CLI is not on PATH")
 
     work_dir = planlib.resolve_target(args.target)
@@ -88,7 +88,7 @@ def _identify(args, files, name, slug, media_dir, work_dir):
     prompt = agent.build_prompt(
         name, media_dir, evidence.inventory_path(work_dir), frames_dir, scratch_dir
     )
-    plan, raw, failure = agent.run(
+    plan, raw, failure = claude.run(
         prompt,
         cwd=work_dir,
         extra_dirs=[media_dir, work_dir],
@@ -117,7 +117,7 @@ def _replan(name, media_dir, work_dir, slug):
     saved = work_dir / "logs" / "identify.json"
     if not saved.exists():
         notify.fail(f"no saved agent run at {saved}")
-    plan, failure = agent._extract_plan(saved.read_text(encoding="utf-8"))
+    plan, failure = claude.read_plan(saved.read_text(encoding="utf-8"))
     if failure:
         notify.fail(failure.message)
     _write_plan(plan, name, media_dir, work_dir, slug, files=len(plan["items"]))

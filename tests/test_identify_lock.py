@@ -20,8 +20,8 @@ def identify(script, root, monkeypatch):
         return {"items": []}, "", None
 
     monkeypatch.setattr(stage.shutil, "which", lambda tool: tool)
-    monkeypatch.setattr(stage.agent, "available", lambda: True)
-    monkeypatch.setattr(stage.agent, "run", run)
+    monkeypatch.setattr(stage.claude, "available", lambda: True)
+    monkeypatch.setattr(stage.claude, "run", run)
     monkeypatch.setattr(stage.evidence.probe, "ffprobe", lambda path: None)
     monkeypatch.setattr("sys.argv", ["disc-identify", SLUG])
     return stage
