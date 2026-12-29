@@ -179,6 +179,10 @@ You can also use a folder of `.mkv` files from a different rip. Move the folder 
 
 A stage that you run by hand can move a disc forward. It then starts a `disc-run --watch` session for the next stages, if no session is open.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

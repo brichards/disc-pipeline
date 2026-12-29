@@ -157,6 +157,7 @@ def test_a_verified_rip_run_by_hand_starts_the_drainer(script, root, monkeypatch
     (root / slug / "raw").mkdir()
     (root / slug / "raw" / "00.mkv").write_bytes(b"mkv")
     started = []
+    monkeypatch.setattr(verify.probe, "ffprobe", lambda path: None)
     monkeypatch.setattr(verify.verify, "decode", lambda path: (True, []))
     monkeypatch.setattr(verify.drainer, "start", lambda: started.append(True))
     monkeypatch.setattr("sys.argv", ["disc-verify", slug, "--no-eject"])

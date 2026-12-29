@@ -3,12 +3,6 @@
 Open items, in the order to work them. An item has no ID. The pull request that
 completes an item deletes it from this file.
 
-## CONTRIBUTING
-
-Covers running the tests and the conventions: one thought per commit, one
-branch per change, the import-plus-`--help` verification, and the rules in
-CLAUDE.md.
-
 ## Split disc-identify's mechanical and agentic halves
 
 Run frame extraction and signal gathering with no agent; make the agent half
