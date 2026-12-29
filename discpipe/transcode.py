@@ -14,7 +14,7 @@ from . import probe, proc, ship
 
 SCRIPT = "transcode-video.rb"
 
-COMMON_ARGS = ["--add-subtitle", "all"]
+COMMON_ARGS = ["--add-audio", "all", "--add-subtitle", "all"]
 
 # transcode-video.rb does not deinterlace by default. With comb-detect, decomb
 # changes only the frames that have combing.
