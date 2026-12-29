@@ -103,20 +103,24 @@ cp video_transcoding/transcode-video.rb /usr/local/bin/
 
 If you installed `video_transcoding` as a gem before, run `gem uninstall video_transcoding`. This removes the older commands that the gem put on your `PATH`.
 
-Three environment variables change the defaults:
+### Settings
 
-| Variable | Default | Purpose |
+The settings are in `~/.config/disc-pipeline/config.env`, one `NAME=value` on each line. All the commands and the watcher read this file:
+
+```
+DISC_PIPELINE_ROOT=~/Movies/Rips
+DISC_PIPELINE_TV=TV Shows
+```
+
+| Setting | Default | Purpose |
 | --- | --- | --- |
 | `DISC_PIPELINE_ROOT` | `~/Movies/Rips` | The work folder of the pipeline, for ripped discs. |
-| `DISC_PIPELINE_NAS` | `/Volumes/Media` | Your media library. Movies ship to `Movies/` in it. |
+| `DISC_PIPELINE_NAS` | `/Volumes/Media` | Your media library. |
+| `DISC_PIPELINE_MOVIES` | `Movies` | The folder for movies in the library. |
+| `DISC_PIPELINE_TV` | `TV Shows` | The folder for TV shows in the library. |
 | `DISC_PIPELINE_TITLES` | `all` | The [titles to rip](docs/disc-rip.md#title-choices) from each disc: `all`, `feature`, or `extras`. |
 
-The watcher uses the values from its install. After you change a variable, run `disc-watch --install` again:
-
-```
-export DISC_PIPELINE_TITLES=feature
-disc-watch --install
-```
+A new command or session uses the new value. A session that is already open keeps the old one. An environment variable with the same name overrides the file.
 
 You can change other settings in `discpipe/config.py`.
 

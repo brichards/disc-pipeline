@@ -1,9 +1,5 @@
 """disc-rip --titles feature or extras, for a disc whose titles you do not know."""
 
-import plistlib
-import subprocess
-from pathlib import Path
-
 import pytest
 
 from discpipe import config, triage
@@ -53,21 +49,3 @@ def test_a_setting_with_a_typo_stops_the_rip(monkeypatch):
 
     with pytest.raises(EnvironmentError, match="DISC_PIPELINE_TITLES is 'features'"):
         config.check_environment()
-
-
-def test_the_watcher_gets_each_setting(script, root, monkeypatch, tmp_path):
-    """launchd does not give a job the variables of your shell."""
-    watch = script("disc-watch")
-    monkeypatch.setattr(watch, "PLIST", tmp_path / "agent.plist")
-    monkeypatch.setattr(watch.config, "NAS_ROOT", Path("/Volumes/Library"))
-    monkeypatch.setattr(watch.config, "TITLES", "extras")
-    monkeypatch.setattr(watch.subprocess, "run",
-                        lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, "", ""))
-
-    watch._install()
-
-    agent = plistlib.loads((tmp_path / "agent.plist").read_bytes())
-    settings = agent["EnvironmentVariables"]
-    assert settings["DISC_PIPELINE_ROOT"] == str(root)
-    assert settings["DISC_PIPELINE_NAS"] == "/Volumes/Library"
-    assert settings["DISC_PIPELINE_TITLES"] == "extras"

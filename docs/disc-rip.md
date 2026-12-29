@@ -53,7 +53,7 @@ A title fails when MakeMKV cannot rip it, when its duration is wrong, or when `d
 
 | Choice | Rips |
 | --- | --- |
-| `all` | The feature and the extras. This is the default, unless you set [`DISC_PIPELINE_TITLES`](../README.md#installation) |
+| `all` | The feature and the extras. This is the default, unless you set [`DISC_PIPELINE_TITLES`](../README.md#settings) |
 | `feature` | The longest title of 60 minutes or more. If a second title is within 5% of its runtime, the disc is held for review |
 | `extras` | Each title except the feature. If a second title is within 5% of the runtime of the feature, both are skipped |
 | `0,2` or `00800.mpls` | The titles in a comma-separated list. The list names each title by its number or its playlist |

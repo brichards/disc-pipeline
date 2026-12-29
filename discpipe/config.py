@@ -1,4 +1,8 @@
-"""Paths, settings and the environment check."""
+"""Paths, settings and the environment check.
+
+A setting comes from the environment, or else from the config file, or else from
+its default.
+"""
 
 import os
 import shutil
@@ -7,21 +11,51 @@ from pathlib import Path
 
 MIN_PYTHON = (3, 9)
 
-ROOT = Path(os.environ.get("DISC_PIPELINE_ROOT", "~/Movies/Rips")).expanduser()
+FILE = Path("~/.config/disc-pipeline/config.env").expanduser()
+
+DEFAULTS = {
+    "DISC_PIPELINE_ROOT": "~/Movies/Rips",
+    "DISC_PIPELINE_NAS": "/Volumes/Media",
+    "DISC_PIPELINE_MOVIES": "Movies",
+    "DISC_PIPELINE_TV": "TV Shows",
+    "DISC_PIPELINE_TITLES": "all",
+}
+
+
+def read_file(path):
+    """Give the NAME=value lines of the config file. A value can have quotes around it."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return {}
+    settings = {}
+    for line in lines:
+        name, equals, value = line.partition("=")
+        if equals:
+            value = value.strip()
+            if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            settings[name.strip()] = value
+    return settings
+
+
+SETTINGS = {**DEFAULTS, **read_file(FILE), **os.environ}
+
+ROOT = Path(SETTINGS["DISC_PIPELINE_ROOT"]).expanduser()
 
 LEDGER = ROOT / "ledger.jsonl"
 OVERRIDES = ROOT / "overrides.json"
 
-NAS_ROOT = Path(os.environ.get("DISC_PIPELINE_NAS", "/Volumes/Media")).expanduser()
-NAS_MOVIES = NAS_ROOT / "Movies"
-NAS_TV = NAS_ROOT / "TV Shows"
+NAS_ROOT = Path(SETTINGS["DISC_PIPELINE_NAS"]).expanduser()
+NAS_MOVIES = NAS_ROOT / SETTINGS["DISC_PIPELINE_MOVIES"]
+NAS_TV = NAS_ROOT / SETTINGS["DISC_PIPELINE_TV"]
 
 MAKEMKVCON = Path("/Applications/MakeMKV.app/Contents/MacOS/makemkvcon")
 
 MIN_TITLE_LENGTH = 240
 
 TITLE_CHOICES = ("all", "feature", "extras")
-TITLES = os.environ.get("DISC_PIPELINE_TITLES", "all")
+TITLES = SETTINGS["DISC_PIPELINE_TITLES"]
 
 SPACE_HEADROOM_BYTES = 10 * 1000**3
 

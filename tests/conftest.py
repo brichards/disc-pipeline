@@ -1,5 +1,7 @@
 import importlib.util
+import os
 import sys
+import tempfile
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
@@ -8,6 +10,10 @@ import pytest
 PROJECT = Path(__file__).resolve().parent.parent
 BIN = PROJECT / "bin"
 sys.path.insert(0, str(PROJECT))
+
+# The home folder can have a config file, and discpipe.config reads it on import.
+HOME = tempfile.TemporaryDirectory()
+os.environ["HOME"] = HOME.name
 
 from discpipe import config, drainer, locks  # noqa: E402
 
