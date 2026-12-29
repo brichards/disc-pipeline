@@ -66,6 +66,44 @@ PLAN_SCHEMA = {
 }
 
 
+NAMING_RULES = """How to identify a file:
+
+- Never name a file on duration alone. Duration narrows the candidates. Title
+  cards, subtitle dialogue, and credits confirm them. A wrong name is worse
+  than no name.
+- Look up the specific disc release. blu-ray.com lists the special features of
+  a release with their runtimes, which usually pins each extra. Editions
+  differ: combo packs, 4K, and steelbooks have different extras.
+- Files with the same opening can be alternate versions of one program. Compare
+  their tails to tell them apart.
+- Chunks of the main feature and credits-only files are common MakeMKV
+  artifacts. Compare sampled frames with the feature at the same story beats.
+
+How to name a file:
+
+- A feature is `Title (Year).mkv`. An edition is
+  `Title (Year) {edition-Name}.mkv`.
+- An extra is `Descriptive Name-<extra_type>.mkv`. Plex shows everything before
+  the last `-<extra_type>`, so use the real name of the extra from the disc, and
+  do not put the film name before it.
+- Leave out characters that are awkward in a filename, such as `/` and `:`.
+  `&`, `!`, and apostrophes are fine.
+
+How to choose an extra_type:
+
+- `featurette`: the default. Making-of pieces, cast and production profiles, an
+  in-character comedy bit tied to the film, and anything where two types fit.
+- `behindthescenes`: raw B-roll or on-set reels with no narrative shaping.
+- `deleted`: deleted or extended scenes, also as a compilation.
+- `scene`: one standalone scene presented on its own.
+- `interview`: a sit-down interview that stands alone, not cut into a making-of.
+- `short`: only a separate short film that can stand on its own outside this
+  release.
+- `trailer`: trailers and TV spots for this title only.
+- `other`: gag reels, bloopers, and anything that fits nothing above.
+"""
+
+
 def check(plan, files=None):
     """Give the failure of a plan that disc-apply cannot use, or None.
 
@@ -97,7 +135,7 @@ def check(plan, files=None):
 
 
 def build_prompt(name, media_dir, inventory_file, frames_dir, scratch_dir):
-    return f"""Invoke the plex-media-namer skill, then identify every file in this rip.
+    return f"""Identify every file in this rip.
 
 Rip directory: {media_dir}
 Inventory (durations, dimensions, stream layout): {inventory_file}
@@ -115,6 +153,7 @@ The folder is named "{name}", which is a strong hint at the film but not proof.
 Confirm it, then look up what this specific disc release actually ships so you
 can match extras by name and runtime.
 
+{NAMING_RULES}
 Rules that matter here:
 
 - Do not rename anything. Produce a proposal. A separate reviewed step applies it.

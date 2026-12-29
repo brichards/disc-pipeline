@@ -21,7 +21,6 @@ _UNREACHABLE = re.compile(
 # With no allowlist, a headless run stops at a permission prompt that nobody
 # answers. The stage then waits with no end and does not fail.
 ALLOWED_TOOLS = [
-    "Skill",
     "Read",
     "Glob",
     "Grep",
