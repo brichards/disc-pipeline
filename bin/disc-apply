@@ -80,7 +80,8 @@ def main():
             return 1
         notify.say(f"\n{name}: every item high confidence -- applying "
                    "without review.")
-        plan["auto_applied"] = manifest.now()
+        if planlib.pending(plan):
+            plan["auto_applied"] = manifest.now()
         args.yes = True
 
     persist = not args.dry_run

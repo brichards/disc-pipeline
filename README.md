@@ -35,6 +35,7 @@ Each command accepts `--help`.
 └── sample-movie-f49b43/      # one ripped disc
     ├── manifest.json         # the state of this disc
     ├── plan.json             # proposed names, evidence and your decisions
+    ├── manual.json           # your answers so far, when you name the titles yourself
     ├── inventory.json        # ffprobe data for each ripped file
     ├── raw/                  # the files from MakeMKV
     ├── frames/               # contact sheets for identification
@@ -57,7 +58,7 @@ Media files follow [Plex's naming rules](https://support.plex.tv/articles/naming
 
 - **Movies only.** Manifests record a media type, and `disc-ship` can send TV to `TV Shows/`. But no stage identifies episodes yet.
 - **Only folders in the queue.** A stage refuses a folder outside the queue. Move the folder into the queue first.
-- **Identification requires Claude Code.** `disc-identify` calls the `claude` CLI to write `plan.json`, which each later stage reads. A manual mode and support for other agents are planned.
+- **Automatic identification requires Claude Code.** Without it, name the titles yourself with [`disc-identify --manual`](docs/disc-identify.md#name-the-titles-yourself). Support for other agents is planned.
 
 ## Requirements
 
@@ -70,7 +71,7 @@ macOS, Python 3.9 or later (standard library only), and these tools:
 | [transcode-video.rb](https://github.com/lisamelton/video_transcoding) | Transcodes 1080p and less. | `disc-transcode` |
 | [hevc-transcode.rb](https://github.com/lisamelton/more-video-transcoding) | Transcodes 4K. | `disc-transcode` |
 | [HandBrakeCLI](https://handbrake.fr) | Encodes video for the two transcoder scripts. | `disc-transcode` |
-| [Claude Code](https://code.claude.com/docs/en/setup) | Identifies each file, and writes a plan to rename or reject it. | `disc-identify` |
+| [Claude Code](https://code.claude.com/docs/en/setup) | Identifies each file, and writes a plan to rename or reject it. Optional: you can name the files yourself. | `disc-identify` |
 | rsync (part of macOS) | Copies files to the media library, and compares checksums. | `disc-ship`, `disc-cleanup` |
 
 MakeMKV must be in `/Applications/MakeMKV.app`. A Blu-ray needs a key. The beta key is free on the [MakeMKV forum](https://forum.makemkv.com/forum/viewtopic.php?t=1053), but it expires from time to time.
