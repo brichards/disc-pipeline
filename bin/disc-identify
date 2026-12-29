@@ -99,6 +99,7 @@ def _identify(args, files, name, slug, media_dir, work_dir):
     (work_dir / "logs").mkdir(exist_ok=True)
     (work_dir / "logs" / "identify.json").write_text(raw or "", encoding="utf-8")
 
+    failure = failure or agent.check(plan, {info["file"] for info in inventory})
     if failure:
         notify.alert("Identify failed", f"{name}: {failure.message}")
         manifest.hold(
@@ -118,6 +119,7 @@ def _replan(name, media_dir, work_dir, slug):
     if not saved.exists():
         notify.fail(f"no saved agent run at {saved}")
     plan, failure = claude.read_plan(saved.read_text(encoding="utf-8"))
+    failure = failure or agent.check(plan)
     if failure:
         notify.fail(failure.message)
     _write_plan(plan, name, media_dir, work_dir, slug, files=len(plan["items"]))

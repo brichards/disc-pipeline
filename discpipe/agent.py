@@ -66,6 +66,36 @@ PLAN_SCHEMA = {
 }
 
 
+def check(plan, files=None):
+    """Give the failure of a plan that disc-apply cannot use, or None.
+
+    files has the names that the agent got. The claude CLI enforces the format
+    by itself, but not each agent has a way to do that.
+    """
+    if not isinstance(plan, dict) or not isinstance(plan.get("title"), str):
+        return Failure("the plan has no title")
+    items = plan.get("items")
+    if not isinstance(items, list) or not items:
+        return Failure("the plan has no items")
+
+    schema = PLAN_SCHEMA["properties"]["items"]["items"]
+    for item in items:
+        if not isinstance(item, dict):
+            return Failure("the plan has an item that is not an object")
+        name = item.get("file")
+        for field in schema["required"]:
+            if field not in item:
+                return Failure(f"the plan has no {field} for {name}")
+        for field, rule in schema["properties"].items():
+            value = item.get(field, "")
+            if not isinstance(value, str) or (
+                    field in item and value not in rule.get("enum", [value])):
+                return Failure(f"the plan has a wrong {field} for {name}: {value!r}")
+        if files is not None and name not in files:
+            return Failure(f"the plan has a file that is not in the rip: {name}")
+    return None
+
+
 def build_prompt(name, media_dir, inventory_file, frames_dir, scratch_dir):
     return f"""Invoke the plex-media-namer skill, then identify every file in this rip.
 
