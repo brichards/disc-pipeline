@@ -150,10 +150,12 @@ NEEDS YOU
   another-movie-a91c4f
     Review the names
     20 file(s) proposed
-    disc-apply another-movie-a91c4f
+    [1] disc-apply another-movie-a91c4f
+
+Run a command [1], or press Esc to quit:
 ```
 
-See [disc-status](docs/disc-status.md).
+Type the number of a command to run it. See [disc-status](docs/disc-status.md).
 
 You can also follow the progress in the shared log file:
 

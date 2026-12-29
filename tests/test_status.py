@@ -131,3 +131,32 @@ def test_the_time_of_a_step(script, minutes, shown):
     record = {"step": "Identifying the titles", "since": time.time() - minutes * 60}
 
     assert script("disc-status")._step(record) == f"Identifying the titles, {shown}"
+
+
+def test_the_number_of_a_command_runs_that_command(script, root, monkeypatch, capsys):
+    status = script("disc-status")
+    held(retryable=True, stage="ship")
+    ran = []
+    monkeypatch.setattr("sys.argv", ["disc-status"])
+    monkeypatch.setattr(status.disc, "available_bytes", lambda path: 0)
+    monkeypatch.setattr(status.menu, "usable", lambda: True)
+    monkeypatch.setattr(status.menu, "choose", lambda question, count: 1)
+    monkeypatch.setattr(status.os, "execv", lambda path, argv: ran.append((path, argv)))
+
+    status.main()
+
+    assert f"[1] disc-ship {SLUG}" in capsys.readouterr().out
+    assert ran == [(status.BIN / "disc-ship", ["disc-ship", SLUG])]
+
+
+def test_a_pipe_gets_no_numbers_and_no_prompt(script, root, monkeypatch, capsys):
+    status = script("disc-status")
+    held(retryable=True, stage="ship")
+    monkeypatch.setattr("sys.argv", ["disc-status"])
+    monkeypatch.setattr(status.disc, "available_bytes", lambda path: 0)
+
+    assert status.main() == 0
+
+    out = capsys.readouterr().out
+    assert f"    disc-ship {SLUG}" in out
+    assert "Run a command" not in out

@@ -2,19 +2,24 @@
 """Show the active step, or the next command, of each disc.
 
 disc-status groups the discs: running, needs you, waiting, and done. It also
-shows the space available in the queue root, as Finder counts it. It changes
-nothing and starts nothing.
+shows the space available in the queue root, as Finder counts it. In a
+terminal, it then asks for the number of a command to run. It changes nothing
+itself.
 """
 
 import argparse
 import json
+import os
+import shlex
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from discpipe import config, disc, locks, manifest, notify, plan as planlib
+from discpipe import config, disc, locks, manifest, menu, notify, plan as planlib
+
+BIN = Path(__file__).resolve().parent
 
 RUNNING = "running"
 NEEDS_YOU = "needs you"
@@ -34,7 +39,7 @@ NEXT = {
 
 
 EXAMPLES = """Examples:
-  disc-status         # show each disc
+  disc-status         # show each disc, then choose a command to run
   disc-status --json  # write the output as JSON
 """
 
@@ -52,17 +57,29 @@ def main():
         print(json.dumps(rows, indent=2))
         return 0
 
-    _show(rows)
-    return 0
+    interactive = menu.usable()
+    commands = _show(rows, numbered=interactive)
+    if not (interactive and commands):
+        return 0
+
+    numbers = "1" if len(commands) == 1 else f"1-{len(commands)}"
+    choice = menu.choose(f"\nRun a command [{numbers}], or press Esc to quit: ",
+                         len(commands))
+    if choice is None:
+        return 0
+    name, *rest = shlex.split(commands[choice - 1])
+    notify.say(f"\n{commands[choice - 1]}")
+    os.execv(BIN / name, [name, *rest])
 
 
-def _show(rows):
+def _show(rows, numbered):
     available = disc.available_bytes(config.ROOT)
     root = str(config.ROOT).replace(str(Path.home()), "~", 1)
     notify.say(f"\n{root}    {notify.human_bytes(available)} available")
     if not rows:
         notify.say("\nThe queue is empty.")
 
+    commands = []
     for group in GROUPS:
         members = [r for r in rows if r["group"] == group]
         if members:
@@ -72,7 +89,10 @@ def _show(rows):
             for line in row["details"]:
                 notify.say(f"    {line}")
             if row["command"]:
-                notify.say(f"    {row['command']}")
+                commands.append(row["command"])
+                number = f"[{len(commands)}] " if numbered else ""
+                notify.say(f"    {number}{row['command']}")
+    return commands
 
 
 def _rows():
