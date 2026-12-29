@@ -6,6 +6,7 @@ the base name of the input. Neither one writes over a file that exists.
 
 import contextlib
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -77,6 +78,17 @@ def missing_tools(script):
 
 def output_for(source, out_dir):
     return Path(out_dir) / (Path(source).stem + ".mkv")
+
+
+# transcode-video.rb encodes in two passes, and HandBrake counts each pass as a task.
+_ENCODING = re.compile(r"^Encoding: task (\d+) of (\d+), +([\d.]+) %")
+
+
+def percent(line):
+    match = _ENCODING.match(line)
+    if not match:
+        return None
+    return int((100 * (int(match[1]) - 1) + float(match[3])) / int(match[2]))
 
 
 def run(source, out_dir, script, staging, extra_args=(), on_line=None):

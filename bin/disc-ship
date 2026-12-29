@@ -118,6 +118,7 @@ def _ship(plan, work_dir, slug, name, source, destination, promotion, args):
             notify.fail(str(exc))
 
     notify.say("\nCopying...")
+    locks.report(locks.NET, slug, "Copying to the media library")
     code = ship.transfer(source, destination,
                          on_line=None if args.quiet else _progress)
     if code != 0:
@@ -126,6 +127,7 @@ def _ship(plan, work_dir, slug, name, source, destination, promotion, args):
         return 1
 
     notify.say("Verifying...")
+    locks.report(locks.NET, slug, "Checking the copy in the media library")
     ok, detail = ship.verify(source, destination)
     if not ok:
         _hold(slug, f"verify failed: {detail}")

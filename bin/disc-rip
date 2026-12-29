@@ -154,6 +154,7 @@ def _run(args, discs):
         candidates = _stored_titles(data)
     else:
         notify.say(f"Scanning titles (minimum {min_length}s)...")
+        locks.report(locks.DRIVE, slug, "Scanning the disc")
         info, raw = makemkv.scan(args.disc, min_length)
         if not info.titles:
             _park(data, "makemkvcon returned no titles", mount, args)
@@ -254,7 +255,9 @@ def _run(args, discs):
 
     done = failed = 0
 
-    for title in todo:
+    for number, title in enumerate(todo, 1):
+        step = f"Ripping title {number} of {len(todo)}"
+        locks.report(locks.DRIVE, slug, step)
         record = records[_title_key(title)]
         output = raw_dir / title.output_name
         notify.say(
@@ -262,7 +265,8 @@ def _run(args, discs):
             f"({title.duration}, {notify.human_bytes(title.size_bytes)})"
         )
         code, trouble, transcript = makemkv.rip(
-            args.disc, title.index, raw_dir, min_length
+            args.disc, title.index, raw_dir, min_length,
+            on_percent=lambda n, step=step: locks.report(locks.DRIVE, slug, step, n),
         )
         ok = code == 0 and output.exists()
         mismatch = ok and not _duration_matches(output, title.seconds, kind)

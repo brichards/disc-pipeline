@@ -166,3 +166,13 @@ def test_only_a_lone_feature_ships_with_no_movie_folder(script, features, extras
     plan = {"title": "Film", "year": 1997}
 
     assert stage._movie_folder(features, extras, plan, "film-abc123") == folder
+
+
+@pytest.mark.parametrize("line, percent", [
+    ("Encoding: task 1 of 1, 46.25 % (41.46 fps, avg 55.34 fps, ETA 00h00m09s)", 46),
+    ("Encoding: task 1 of 2, 50.00 %", 25),
+    ("Encoding: task 2 of 2, 30.63 %", 65),
+    ("x264 [info]: ref B L0: 77.7% 21.3%  0.9%", None),
+])
+def test_the_percentage_of_a_transcode(line, percent):
+    assert transcode.percent(line) == percent

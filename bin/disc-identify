@@ -75,6 +75,7 @@ def _identify(args, files, name, slug, media_dir, work_dir):
     work_dir.mkdir(parents=True, exist_ok=True)
     scratch_dir.mkdir(exist_ok=True)
     notify.say(f"{name}: {len(files)} file(s)")
+    locks.report(locks.AGENT, slug, "Making contact sheets")
 
     inventory = []
     for index, path in enumerate(files, 1):
@@ -107,6 +108,7 @@ def _identify(args, files, name, slug, media_dir, work_dir):
         return 0
 
     notify.say("Identifying (this takes a few minutes)...")
+    locks.report(locks.AGENT, slug, "Identifying the titles")
     prompt = agent.build_prompt(
         name, media_dir, work_dir, inventory_file, frames_dir, scratch_dir
     )

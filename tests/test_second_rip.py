@@ -26,7 +26,7 @@ def drive(script, root, monkeypatch):
                       run=script("disc-run"), ripped=[], ejected=[], started=[],
                       alerts=[], space=10**12)
 
-    def rip_title(number, index, raw_dir, min_length):
+    def rip_title(number, index, raw_dir, min_length, on_percent=None):
         drive.ripped.append(index)
         (raw_dir / [FEATURE, EXTRA][index].output_name).write_bytes(b"")
         return 0, [], ""

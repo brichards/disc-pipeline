@@ -31,7 +31,7 @@ def rip(script, root, monkeypatch, tmp_path):
         rip.scans += 1
         return makemkv.DiscInfo(titles=rip.titles), "scan"
 
-    def rip_title(drive, index, raw_dir, min_length):
+    def rip_title(drive, index, raw_dir, min_length, on_percent=None):
         rip.ripped.append(index)
         return 1, [], ""
 

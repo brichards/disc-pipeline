@@ -94,3 +94,17 @@ def test_rip_keeps_a_quiet_run_free_of_warnings(monkeypatch, tmp_path):
 
     assert warnings == []
     assert transcript == "Copy complete."
+
+
+def test_rip_gives_the_percentage_and_keeps_it_out_of_the_transcript(monkeypatch, tmp_path):
+    seen = capture_rip(monkeypatch, lines=[
+        'PRGT:5018,0,"Saving all titles to MKV files"', "PRGV:60000,32768,65536",
+        "PRGV:0,65536,65536", 'MSG:5036,0,1,"Copy complete.","x","y"'])
+    percentages = []
+
+    _, warnings, transcript = makemkv.rip(0, 1, tmp_path / "raw", min_length=240,
+                                          on_percent=percentages.append)
+
+    assert "--progress=-same" in seen["argv"]
+    assert percentages == [50, 100]
+    assert (warnings, transcript) == ([], "Copy complete.")
