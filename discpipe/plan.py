@@ -6,12 +6,14 @@ disc-transcode and disc-ship read the result.
 
 import collections
 import json
+import re
 from pathlib import Path
 
 from . import adopt as adoptlib, config, jsonfile, notify
 
 # Values of item["action"], from disc-identify.
 FEATURE = "feature"
+EPISODE = "episode"
 EXTRA = "extra"
 REJECT = "reject"
 UNKNOWN = "unknown"
@@ -22,6 +24,26 @@ ACCEPT = "accept"
 EDIT = "edit"
 DECLINE = "reject"
 KEEP = "keep"
+
+
+KEPT = (FEATURE, EPISODE, EXTRA)
+
+# Values of plan["media_type"]. A plan with no media type is for a movie.
+MOVIE = "movie"
+TV = "tv"
+
+_EPISODE_NAME = re.compile(r"(.+) - s\d{2,}e\d{2,}(-e\d{2,})?\.mkv")
+
+
+def show_of(name):
+    """Give the show in the name of an episode file, or None for any other name."""
+    match = _EPISODE_NAME.fullmatch(name)
+    return match[1] if match else None
+
+
+def safe_name(text):
+    text = re.sub(r"\s*:\s+", " - ", text)
+    return re.sub(r"[/:]", "-", text).strip().lstrip(".")
 
 
 def resolve_target(value=None):
@@ -71,7 +93,7 @@ def tally(plan):
 def kept(plan):
     for item in plan.get("items", []):
         action, new_name = outcome(item)
-        if action in (FEATURE, EXTRA) and new_name:
+        if action in KEPT and new_name:
             yield item, action, new_name
 
 
@@ -86,6 +108,6 @@ def outcome(item):
     if decision == KEEP:
         return KEEP, ""
     action = item.get("action", UNKNOWN)
-    if action in (FEATURE, EXTRA):
+    if action in KEPT:
         return action, item.get("new_name", "")
     return action, ""

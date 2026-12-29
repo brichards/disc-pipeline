@@ -52,11 +52,13 @@ Media files follow [Plex's naming rules](https://support.plex.tv/articles/naming
 - Features: `Title (Year).mkv`
 - Editions: `Title (Year) {edition-Name}.mkv`, only for a version that is not the theatrical one. Jellyfin's docs list `-`, `.`, `_` or `[ ]` as version separators and may need a different filename for an edition.
 - Folders: `Title (Year)/`, for an extra or a second edition. A lone feature ships as a bare file.
-- Extras: `Descriptive Name-<type>.mkv` in the movie folder. The type is one of `behindthescenes`, `deleted`, `featurette`, `interview`, `scene`, `short`, `trailer` or `other` ([Plex](https://support.plex.tv/articles/local-files-for-trailers-and-extras/), [Jellyfin](https://jellyfin.org/docs/general/server/media/movies#file-suffix)).
+- Episodes: `Show/Show - s01e02.mkv`, with no season folder. Specials are season `00`. A file with two episodes is `Show - s01e02-e03.mkv`. See [Plex's rules for TV](https://support.plex.tv/articles/naming-and-organizing-your-tv-show-files/).
+- Extras: `Descriptive Name-<type>.mkv` in the movie or show folder. An extra of one episode is `Show - s01e02 - Descriptive Name-<type>.mkv`. The type is one of `behindthescenes`, `deleted`, `featurette`, `interview`, `scene`, `short`, `trailer` or `other` ([Plex](https://support.plex.tv/articles/local-files-for-trailers-and-extras/), [Jellyfin](https://jellyfin.org/docs/general/server/media/movies#file-suffix)).
 
 ## Current Limitations
 
-- **Movies only.** Manifests record a media type, and `disc-ship` can send TV to `TV Shows/`. But no stage identifies episodes yet.
+- **Short episodes.** `disc-rip` skips each title under 4 minutes, so it does not rip very short episodes.
+- **A "play all" title on a TV disc.** `disc-rip` also rips a title that plays all the episodes, and it needs the space. Identification rejects it. Do not set `DISC_PIPELINE_TITLES=feature` for TV, because it can select only that title.
 - **Only folders in the queue.** A stage refuses a folder outside the queue. Move the folder into the queue first.
 - **Automatic identification requires Claude Code.** Without it, name the titles yourself with [`disc-identify --manual`](docs/disc-identify.md#name-the-titles-yourself). Support for other agents is planned.
 

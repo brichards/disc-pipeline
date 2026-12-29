@@ -36,7 +36,6 @@ def new(slug, fingerprint, label, disc_type):
         "fingerprint": fingerprint,
         "label": label,
         "disc_type": disc_type,
-        "media_type": "movie",
         "state": QUEUED,
         "held_reason": None,
         "created": now(),

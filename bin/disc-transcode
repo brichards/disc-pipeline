@@ -5,10 +5,10 @@ transcode-video.rb encodes a title of 1080p or less as H.264, and a title above
 1080p as HEVC. Each output keeps all subtitle tracks. An interlaced title is
 deinterlaced.
 
-The output has the shape that disc-ship copies: a bare file for a lone feature,
-or a movie folder for any other output. Each file has its own
-status, so a new run transcodes only the files that are not complete. --redo
-transcodes each file again.
+The output has the shape that disc-ship copies: a show folder for TV, a bare
+file for a lone feature, or a movie folder for any other output. Each file has
+its own status, so a new run transcodes only the files that are not complete.
+--redo transcodes each file again.
 """
 
 import argparse
@@ -53,15 +53,14 @@ def main():
     if not keepers:
         notify.fail("nothing was kept -- run disc-apply first")
 
-    features = [k for k in keepers if k["action"] == planlib.FEATURE]
-    extras = [k for k in keepers if k["action"] != planlib.FEATURE]
-    folder = (manifest.load(slug).get("movie_folder")
-              or _movie_folder(features, extras, plan, name))
+    folder = manifest.load(slug).get("movie_folder") or _folder(keepers, plan, name)
     out_root = work_dir / "transcoded"
     out_dir = out_root / folder if folder else out_root
 
-    notify.say(f"\n{plan.get('title', name)} -- {len(features)} feature(s), "
-               f"{len(extras)} extra(s)")
+    kinds = [k["action"] for k in keepers]
+    notify.say(f"\n{plan.get('title', name)} -- "
+               + ", ".join(f"{kinds.count(kind)} {kind}(s)" for kind in planlib.KEPT
+                           if kind in kinds))
     notify.say(f"Output: {out_dir}"
                + ("" if folder else "  (bare file -- single title)"))
 
@@ -130,8 +129,19 @@ def _keepers(plan, media_dir):
             notify.say(f"  gone  {new_name} (renamed or moved since review)")
             continue
         out.append({"item": item, "path": path, "action": action})
-    out.sort(key=lambda k: 0 if k["action"] == planlib.FEATURE else 1)
+    out.sort(key=lambda k: k["action"] == planlib.EXTRA)
     return out
+
+
+def _folder(keepers, plan, fallback):
+    if plan.get("media_type") == planlib.TV:
+        shows = [planlib.show_of(k["path"].name) for k in keepers
+                 if k["action"] == planlib.EPISODE]
+        return next(filter(None, shows), None) or planlib.safe_name(
+            plan.get("title") or fallback)
+    features = [k for k in keepers if k["action"] == planlib.FEATURE]
+    extras = [k for k in keepers if k["action"] != planlib.FEATURE]
+    return _movie_folder(features, extras, plan, fallback)
 
 
 def _movie_folder(features, extras, plan, fallback):

@@ -6,6 +6,8 @@ returns a plan, and renames nothing. claude.py runs Claude Code as the agent.
 
 import dataclasses
 
+from . import plan as planlib
+
 
 @dataclasses.dataclass(frozen=True)
 class Failure:
@@ -18,6 +20,7 @@ PLAN_SCHEMA = {
     "properties": {
         "title": {"type": "string", "description": "Film or show name"},
         "year": {"type": "string"},
+        "media_type": {"type": "string", "enum": ["movie", "tv"]},
         "disc_notes": {
             "type": "string",
             "description": "What this disc turned out to be, in a sentence or two",
@@ -30,7 +33,7 @@ PLAN_SCHEMA = {
                     "file": {"type": "string", "description": "Existing filename"},
                     "action": {
                         "type": "string",
-                        "enum": ["feature", "extra", "reject", "unknown"],
+                        "enum": ["feature", "episode", "extra", "reject", "unknown"],
                     },
                     "new_name": {
                         "type": "string",
@@ -62,8 +65,12 @@ PLAN_SCHEMA = {
             "description": "Extras the disc ships that were not ripped",
         },
     },
-    "required": ["title", "items"],
+    "required": ["title", "media_type", "items"],
 }
+
+
+EXTRA_TYPES = [t for t in PLAN_SCHEMA["properties"]["items"]["items"]
+               ["properties"]["extra_type"]["enum"] if t]
 
 
 NAMING_RULES = """How to identify a file:
@@ -79,14 +86,34 @@ NAMING_RULES = """How to identify a file:
 - Chunks of the main feature and credits-only files are common MakeMKV
   artifacts. Compare sampled frames with the feature at the same story beats.
 
+How to identify an episode:
+
+- Use the numbers of the aired order on TheTVDB, because Plex matches against
+  them. Get the full list of the season, and not a summary of it.
+- Some shows have two or more short segments in each half hour. TheTVDB gives
+  each segment its own number, and Wikipedia can give one number to the half
+  hour. Find out if a file has one segment or the full half hour.
+- The order on the disc can differ from the aired order. Thus the position of a
+  file is not proof of its number.
+- Without a title card, match what happens in the frames, the guest names in the
+  credits, and the text of the subtitles to the summary of the episode.
+- A long file that plays the other files one after the other is a `reject`.
+
 How to name a file:
 
 - A feature is `Title (Year).mkv`. The theatrical version has no edition in its
   name. Only a different version has one, such as an extended or unrated cut:
   `Title (Year) {edition-Name}.mkv`.
+- An episode is `Show - s01e02.mkv`, with no episode title. Specials are season
+  00. One file with more than one episode is `Show - s01e02-e03.mkv`. Use one
+  spelling of the show for each file. Add the year, `Show (Year) - s01e02.mkv`,
+  only if more than one show has that name.
 - An extra is `Descriptive Name-<extra_type>.mkv`. Plex shows everything before
   the last `-<extra_type>`, so use the real name of the extra from the disc, and
-  do not put the film name before it.
+  do not put the name of the film or show before it.
+- An extra that belongs to one episode is
+  `Show - s01e02 - Descriptive Name-<extra_type>.mkv`. A second copy of an episode
+  with a commentary is `Show - s01e02 - Commentary-behindthescenes.mkv`.
 - Leave out characters that are awkward in a filename, such as `/` and `:`.
   `&`, `!`, and apostrophes are fine.
 
@@ -117,6 +144,10 @@ def check(plan, files=None):
     if not isinstance(items, list) or not items:
         return Failure("the plan has no items")
 
+    media_type = plan.get("media_type", planlib.MOVIE)
+    if media_type not in PLAN_SCHEMA["properties"]["media_type"]["enum"]:
+        return Failure(f"the plan has a wrong media_type: {media_type!r}")
+
     schema = PLAN_SCHEMA["properties"]["items"]["items"]
     for item in items:
         if not isinstance(item, dict):
@@ -132,6 +163,22 @@ def check(plan, files=None):
                 return Failure(f"the plan has a wrong {field} for {name}: {value!r}")
         if files is not None and name not in files:
             return Failure(f"the plan has a file that is not in the rip: {name}")
+    return _check_episodes(items, media_type)
+
+
+def _check_episodes(items, media_type):
+    shows = set()
+    for item in items:
+        action, name = item["action"], item.get("new_name", "")
+        if action == (planlib.FEATURE if media_type == planlib.TV else planlib.EPISODE):
+            return Failure(f"the plan has a {action} on a {media_type} disc: {item['file']}")
+        if action == planlib.EPISODE:
+            shows.add(planlib.show_of(name))
+            if None in shows:
+                return Failure(f"the plan has a wrong episode name for {item['file']}: "
+                               f"{name!r}")
+    if len(shows) > 1:
+        return Failure(f"the plan has more than one show: {', '.join(sorted(shows))}")
     return None
 
 
@@ -150,8 +197,8 @@ credits. You have ffmpeg and ffprobe if you need a frame the sheets do not
 cover -- comparing tails, or checking whether a file duplicates part of the
 feature. The scratch directory already exists.
 
-The folder is named "{name}", which is a strong hint at the film but not proof.
-Confirm it, then look up what this specific disc release actually ships so you
+The folder is named "{name}", which is a strong hint at the film or show but not
+proof. Confirm it, and set `media_type`. Then look up what this specific disc release actually ships so you
 can match extras by name and runtime.
 
 {NAMING_RULES}
@@ -159,10 +206,12 @@ Rules that matter here:
 
 - Do not rename anything. Produce a proposal. A separate reviewed step applies it.
 - Files that are chunks of the main feature, credits-only titles, or trailers
-  for other films are not extras. Mark them `reject` and say what they are.
+  for other films or shows are not extras. Mark them `reject` and say what they are.
 - A file you cannot place gets `unknown`, not a guess.
 - `evidence` is the field a human reads to approve in one second. Make it
   specific: the title card text, the runtime that matched and its source, or
   where in the feature the footage sits.
 - Set `confidence` honestly. `high` means a title card or an exact published
-  runtime. Duration alone is `medium` at best."""
+  runtime. Duration alone is `medium` at best. Episodes of one season have almost
+  the same runtime, so for an episode `high` means a title card, or story details
+  that match only one summary."""

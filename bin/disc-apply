@@ -25,6 +25,7 @@ from discpipe import drainer, evidence, manifest, notify, plan as planlib
 
 MARK = {
     planlib.FEATURE: "*",
+    planlib.EPISODE: "*",
     planlib.EXTRA: "+",
     planlib.REJECT: "-",
     planlib.UNKNOWN: "?",
@@ -258,7 +259,9 @@ def _review(plan, work_dir, media_dir, persist=True):
                     continue
                 item["new_name"] = edited
                 item["decision"] = planlib.EDIT
-                if item.get("action") not in (planlib.FEATURE, planlib.EXTRA):
+                if planlib.show_of(edited):
+                    item["action"] = planlib.EPISODE
+                elif item.get("action") not in (planlib.FEATURE, planlib.EXTRA):
                     item["action"] = planlib.EXTRA
             else:
                 notify.say("  ? unrecognised")
@@ -281,7 +284,8 @@ def _show(item, index, total):
 
 
 def _edit(item):
-    notify.say("   New filename (blank to cancel). Extras end in -<type>.mkv,")
+    notify.say("   New filename (blank to cancel). An episode is Show - s01e02.mkv.")
+    notify.say("   Extras end in -<type>.mkv,")
     notify.say("   one of: behindthescenes deleted featurette interview scene "
                "short trailer other")
     try:
@@ -303,7 +307,7 @@ def _resolve_actions(plan, media_dir, work_dir):
         source = media_dir / item["file"]
         action, new_name = planlib.outcome(item)
 
-        if action in (planlib.FEATURE, planlib.EXTRA) and new_name:
+        if action in planlib.KEPT and new_name:
             target = media_dir / new_name
             if source.name == target.name:
                 untouched.append((item["file"], "already named"))

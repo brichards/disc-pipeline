@@ -187,7 +187,7 @@ def _report(plan):
         notify.say(f"{plan['disc_notes']}\n")
 
     for item in plan.get("items", []):
-        mark = {"feature": "*", "extra": "+", "reject": "-", "unknown": "?"}.get(
+        mark = {"feature": "*", "episode": "*", "extra": "+", "reject": "-", "unknown": "?"}.get(
             item.get("action"), " "
         )
         target = item.get("new_name") or f"({item.get('action')})"
