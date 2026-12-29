@@ -26,7 +26,7 @@ disc-rip --redo               # rip each title again
 Notes:
 
 - A failed title does not stop the rip of the other titles.
-- A new run of `disc-rip` rips only the failed titles again. `--redo` rips each title again.
+- A new run of `disc-rip` rips only the [failed titles](#failed-titles) again. `--redo` rips each title again.
 - A rip with read errors stays in the drive until `disc-verify` checks it.
 - With a slug, `disc-rip` rips only that disc, and only if it is in the drive. `disc-run` uses this to retry a disc held for space, or a disc with an incomplete rip.
 - A retry of a disc held for space uses the titles from the first scan, and does not scan the disc again. `--redo` and `--dry-run` always scan.
@@ -35,6 +35,19 @@ Notes:
 - `disc-rip` shows the number and the playlist of each title. A DVD title has no playlist, so choose it by its number.
 - `--titles` needs the slug only when the disc is not in the drive. `disc-rip` then records the choice, and you insert the disc to rip it.
 - The choice applies to each later rip of the disc. To rip all the titles again, use `--titles all`.
+
+## Failed titles
+
+A title fails when MakeMKV cannot rip it, when its duration is wrong, or when `disc-verify` cannot decode it. The disc is held and ejected. Clean the disc and insert it again:
+
+| Disc in the drive | Result |
+| --- | --- |
+| The same disc | Rips only the failed titles |
+| A second copy of the same release | Rips only the failed titles, and keeps the good titles from the first copy |
+| A different disc | Starts a new rip |
+
+- The rip starts by itself if the [watcher](disc-watch.md) is installed or a session is open. It starts one time for each insert.
+- `disc-rip` identifies a disc by the names and sizes of its files, so two copies of the same release are the same disc. To rip all the titles from a second copy, delete the disc folder before you insert the copy.
 
 ## Title choices
 

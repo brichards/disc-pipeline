@@ -8,7 +8,8 @@ its disc, and disc-run starts the next one.
 
 With --watch, disc-run keeps the Mac awake and repeats the pass until nothing
 runs or starts for the grace period. A disc held for space, the NAS or the
-agent is retried every 10 minutes, and keeps the session open.
+agent is retried every 10 minutes, and keeps the session open. A disc with
+failed titles is ripped again when you insert it again.
 """
 
 import argparse
@@ -85,6 +86,7 @@ def _session(args):
     running = {}
     failed = {}
     tried = {}
+    in_drive = set()
     keep_awake = None
     idle_since = None
 
@@ -95,7 +97,7 @@ def _session(args):
     try:
         while True:
             _reap(running, failed)
-            started, waiting = _pass(running, failed, tried, args)
+            started, waiting = _pass(running, failed, tried, args, in_drive)
             if not args.watch:
                 return 0
 
@@ -115,14 +117,14 @@ def _session(args):
             keep_awake.terminate()
 
 
-def _pass(running, failed, tried, args):
+def _pass(running, failed, tried, args, in_drive):
     busy = {resource for _, resource, _ in running.values()}
     busy |= {r for r in (locks.DRIVE, locks.CPU, locks.NET, locks.AGENT)
              if r not in busy and not locks.is_free(r)}
     started = waiting = 0
 
     if locks.DRIVE not in busy:
-        slug = _unqueued_disc()
+        slug = _disc_to_rip(in_drive)
         if slug and _launch(running, slug, "disc-rip", locks.DRIVE, [slug], args):
             busy.add(locks.DRIVE)
             started += 1
@@ -204,18 +206,34 @@ def _reap(running, failed):
                 failed[slug] = (stage, data.get("state"))
 
 
-def _unqueued_disc():
+def _disc_to_rip(in_drive):
+    """Give the slug of a disc to rip that is in the drive, or None.
+
+    in_drive has the discs of the last pass, and is updated. A disc with failed
+    titles that never left the drive would fail again on each pass.
+    """
+    before = set(in_drive)
+    in_drive.clear()
+    chosen = None
     for mount, kind in disc.find_discs():
         try:
             fingerprint = disc.fingerprint(mount, kind)
         except (OSError, ValueError):
             continue
         slug = disc.slugify(mount.name, fingerprint)
-        if manifest.blocked(fingerprint, slug):
+        in_drive.add(slug)
+        if chosen or manifest.blocked(fingerprint, slug):
             continue
-        if not (config.ROOT / slug / "manifest.json").exists():
-            return slug
-    return None
+        if not manifest.path_for(slug).exists():
+            chosen = slug
+        elif slug not in before and _failed_a_rip(manifest.find(slug)):
+            chosen = slug
+    return chosen
+
+
+def _failed_a_rip(data):
+    return bool(data and data.get("state") == manifest.HELD
+                and not data.get("held_retryable") and manifest.has_failed_titles(data))
 
 
 def _caffeinate():

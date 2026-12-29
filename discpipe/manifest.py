@@ -153,10 +153,33 @@ def titles_left(fingerprint, choice=None):
     return other if choice in (other, "all") else None
 
 
+def record_rip(data):
+    """Add a rip to the ledger once all of its titles are good."""
+    choice = data["rip"].get("titles") or "all"
+    entry = ledger_find(data["fingerprint"])
+    if entry is None:
+        ledger_append({
+            "fingerprint": data["fingerprint"],
+            "label": data["label"],
+            "disc_type": data["disc_type"],
+            "slug": data["slug"],
+            "first_seen": data["created"],
+            "shipped_as": None,
+            "ripped": choice if isinstance(choice, str) else ",".join(choice),
+        })
+    elif titles_left(data["fingerprint"], choice):
+        ledger_append({**entry, "ripped": "all"})
+
+
+def has_failed_titles(data):
+    return any(t.get("rip", {}).get("status") == "failed" for t in data.get("titles", []))
+
+
 def blocked(fingerprint, slug, choice=None):
     """Give the reason not to rip a disc that is in the ledger, or None."""
     entry = ledger_find(fingerprint)
-    if entry is None:
+    data = find(slug)
+    if entry is None or (data and has_failed_titles(data)):
         return None
     if not titles_left(fingerprint, choice):
         other = OTHER_TITLES.get(entry.get("ripped"))
@@ -165,7 +188,6 @@ def blocked(fingerprint, slug, choice=None):
                     f"For the rest: disc-rip {slug} --titles {other}")
         return (f"Already ripped as {entry.get('shipped_as') or entry.get('slug')}. "
                 "Use disc-rip --force to rip it again.")
-    data = find(slug)
     if data and data.get("rip", {}).get("exit_code") == 0:
         return ("The first rip is still in the queue. After it ships, finish it with "
                 "disc-cleanup, then insert the disc again.")

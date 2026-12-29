@@ -115,6 +115,8 @@ def _verify(data, slug, name, titles, args):
             notify.say(f"  title {title['index']}  {path.name}")
 
         ok, errors, elapsed = _decode(title, path)
+        if not ok:
+            title["rip"].update(status="failed", error="does not decode cleanly")
         manifest.save(data)
 
         if ok:
@@ -130,14 +132,15 @@ def _verify(data, slug, name, titles, args):
         reason = f"{failures} title(s) will not decode cleanly"
         manifest.hold(data, reason, retryable=False, stage="rip")
         notify.alert("Rip verification failed", f"{name}: {reason}")
-        notify.say("\nClean the disc, reinsert it, and re-rip the affected "
-                   "title(s) with: disc-rip --redo")
+        notify.say("\nClean the disc and insert it again. Only the damaged "
+                   "titles are ripped again.")
         if not args.no_eject:
             _eject_if_still_ours(data)
         return 1
 
     data["rip"]["verified"] = True
     manifest.save(data)
+    manifest.record_rip(data)
     drainer.start()
     notify.say(f"\n{name}: verified -- every checked title decodes cleanly.")
 
@@ -200,6 +203,8 @@ def _accept(data, name, titles):
 
     data["rip"]["suspect"] = any(t.get("rip", {}).get("warnings")
                                  for t in data["titles"])
+    if not data["rip"]["suspect"]:
+        manifest.record_rip(data)
     manifest.advance(data, manifest.RIPPED)
     drainer.start()
     notify.say(f"\n{name}: every title accepted -- ripped.")

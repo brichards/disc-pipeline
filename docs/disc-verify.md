@@ -16,7 +16,7 @@ disc-verify sample-movie-f49b43 --force  # accept a title that failed only its d
 | `--no-eject` | Keep the disc in the drive after the check |
 | `--force` | Decode the titles whose rip failed only its duration check, and accept each one that decodes clean |
 
-If a file does not decode, the disc is held for review and ejected. Clean the disc, insert it again, and run `disc-rip --redo`.
+If a file does not decode, the disc is held and ejected. Clean the disc and insert it again. See [Failed titles](disc-rip.md#failed-titles).
 
 Notes:
 

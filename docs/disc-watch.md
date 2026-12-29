@@ -17,4 +17,5 @@ disc-watch            # run one check by hand
 Notes:
 
 - A disc with nothing left to rip is ejected. A disc whose first rip is still in the queue is also ejected. See [Second rip](disc-rip.md#second-rip).
+- A disc with [failed titles](disc-rip.md#failed-titles) is not ejected. The session rips those titles again.
 - If a session is already open, the session finds the disc on its next pass.
