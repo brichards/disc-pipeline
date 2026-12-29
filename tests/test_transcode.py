@@ -139,6 +139,17 @@ def test_disc_transcode_runs_the_transcoder_in_staging(monkeypatch, script, tmp_
     assert seen["cwd"] == transcode.staging_for(tmp_path)
 
 
+def test_a_commentary_track_is_kept(monkeypatch, disc):
+    """transcode-video.rb keeps only the first audio track by default."""
+    source, out_dir, staging = disc
+    seen = fake_transcoder(monkeypatch)
+
+    transcode.run(source, out_dir, staging)
+
+    command = seen["command"]
+    assert command[command.index("--add-audio") + 1] == "all"
+
+
 @pytest.mark.parametrize("height, share, deinterlaced", [
     (480, 1.0, True), (1080, 0.05, True), (1080, 0.0, False), (2160, 1.0, False)])
 def test_only_an_interlaced_title_is_deinterlaced(monkeypatch, script, tmp_path,

@@ -2,8 +2,8 @@
 """Transcode the titles that the review kept, into transcoded/.
 
 transcode-video.rb encodes a title of 1080p or less as H.264, and a title above
-1080p as HEVC. Each output keeps all subtitle tracks. An interlaced title is
-deinterlaced.
+1080p as HEVC. Each output keeps all audio and subtitle tracks. An interlaced
+title is deinterlaced.
 
 The output has the shape that disc-ship copies: a show folder for TV, a bare
 file for a lone feature, or a movie folder for any other output. Each file has
