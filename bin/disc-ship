@@ -75,7 +75,7 @@ def main():
         _hold(slug, str(exc), retryable=True)
         notify.alert("Ship blocked", f"{name}: {exc}")
         notify.fail(str(exc))
-    notify.say(f"  vol   {root} (mounted)")
+    notify.say(f"  vol   {root}")
 
     promotion = [] if library == config.TV else _promotion(source, destination)
     for bare in promotion:

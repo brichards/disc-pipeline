@@ -28,6 +28,9 @@ VERIFY_ARGS = ["--recursive", "--times", "--checksum", "--dry-run",
                "--itemize-changes"]
 
 
+VOLUMES = Path("/Volumes")
+
+
 class NotMounted(RuntimeError):
     pass
 
@@ -47,15 +50,16 @@ def ensure_mounted(destination):
     """When a share is not mounted, its path has nothing, or a folder on the boot disk.
 
     Both look writable, but neither is the library. os.path.ismount tells them apart.
+    A library outside /Volumes is on the drive of the Mac, and needs no share.
     """
-    destination = Path(destination)
+    destination = Path(destination).resolve()
     root = volume_root(destination)
-    if root is None or root == Path("/"):
+    if VOLUMES in destination.parents and root in (None, Path("/")):
         raise NotMounted(
             f"{destination} is not on a mounted volume -- is the share connected?"
         )
     if not destination.parent.exists():
-        raise NotMounted(f"{destination.parent} does not exist on {root}")
+        raise NotMounted(f"{destination.parent} does not exist")
     return root
 
 
