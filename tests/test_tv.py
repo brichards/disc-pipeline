@@ -9,9 +9,9 @@ SLUG = "firefly-abc123"
 
 @pytest.fixture
 def disc(root, tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "NAS_TV", tmp_path / "nas" / "TV Shows")
-    monkeypatch.setattr(config, "NAS_MOVIES", tmp_path / "nas" / "Movies")
-    (config.NAS_TV / "Firefly").mkdir(parents=True)
+    monkeypatch.setattr(config, "TV", tmp_path / "nas" / "TV Shows")
+    monkeypatch.setattr(config, "MOVIES", tmp_path / "nas" / "Movies")
+    (config.TV / "Firefly").mkdir(parents=True)
     (root / SLUG / "raw").mkdir(parents=True)
     manifest.save(manifest.new(SLUG, "fp", "FIREFLY", "bluray"))
 
@@ -75,14 +75,14 @@ def ship(disc, script, root, monkeypatch):
 
 
 def test_a_show_ships_to_the_tv_library(ship):
-    assert ship() == [config.NAS_TV / "Firefly"]
+    assert ship() == [config.TV / "Firefly"]
 
 
 @pytest.mark.parametrize("name", [
     "Firefly - s01e01.m4v", "Firefly - s01e02 - The Train Job.mkv",
     "Season 01/Firefly - S01E02.mp4"])
 def test_an_episode_that_the_library_has_under_another_name_holds_the_disc(ship, name):
-    path = config.NAS_TV / "Firefly" / name
+    path = config.TV / "Firefly" / name
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(b"x")
 
@@ -90,13 +90,13 @@ def test_an_episode_that_the_library_has_under_another_name_holds_the_disc(ship,
         ship()
     assert manifest.load(SLUG)["state"] == manifest.HELD
 
-    assert ship("--force") == [config.NAS_TV / "Firefly"]
+    assert ship("--force") == [config.TV / "Firefly"]
 
 
 @pytest.mark.parametrize("name", [
     "Firefly - s01e03.m4v", "Firefly - s02e01.mkv",
     "Firefly - s01e01 - Commentary-behindthescenes.mkv"])
 def test_other_files_of_the_show_do_not_hold_the_disc(ship, name):
-    (config.NAS_TV / "Firefly" / name).write_bytes(b"x")
+    (config.TV / "Firefly" / name).write_bytes(b"x")
 
-    assert ship() == [config.NAS_TV / "Firefly"]
+    assert ship() == [config.TV / "Firefly"]

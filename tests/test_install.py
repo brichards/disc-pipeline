@@ -6,7 +6,7 @@ import pytest
 
 from discpipe import config
 
-QUESTIONS = 5
+QUESTIONS = 4
 
 
 @pytest.fixture
@@ -57,14 +57,22 @@ def test_a_new_mac_gets_its_settings(install, monkeypatch, tmp_path):
     rips.mkdir(parents=True)
     monkeypatch.chdir(rips)
 
-    assert install.run_with("", "/Volumes/Library", "Films", "", "bad", "extras", "y", "y") == 0
+    assert install.run_with("", "/Volumes/Library/Films", "", "bad", "extras", "y", "y") == 0
 
     assert config.read_file(config.FILE) == {
-        "DISC_PIPELINE_ROOT": str(rips), "DISC_PIPELINE_NAS": "/Volumes/Library",
-        "DISC_PIPELINE_MOVIES": "Films", "DISC_PIPELINE_TV": "TV Shows",
+        "DISC_PIPELINE_ROOT": str(rips), "DISC_PIPELINE_MOVIES": "/Volumes/Library/Films",
+        "DISC_PIPELINE_TV": "/Volumes/Library/TV Shows",
         "DISC_PIPELINE_TITLES": "extras"}
     assert (rips / "config.env").resolve() == config.FILE.resolve()
     assert install.ran == [[str(install.BIN / "disc-watch"), "--install"]]
+
+
+def test_a_tv_folder_on_its_own_drive_stays_there(install, monkeypatch):
+    monkeypatch.setitem(config.DEFAULTS, "DISC_PIPELINE_TV", "/Volumes/Two/TV")
+
+    install.run_with("", "/Volumes/Three/Movies", "", "", "n", "n")
+
+    assert config.read_file(config.FILE)["DISC_PIPELINE_TV"] == "/Volumes/Two/TV"
 
 
 def test_the_home_folder_and_the_project_are_not_work_folders(install, monkeypatch):

@@ -37,7 +37,7 @@ def main():
     parser.add_argument("target", nargs="?", default=None,
                         help="one disc; default is every shipped disc")
     parser.add_argument("--verify-only", action="store_true",
-                        help="re-check the NAS copies, offer nothing")
+                        help="re-check the library copies, offer nothing")
     parser.add_argument("--dry-run", action="store_true",
                         help="show what would be deleted and delete nothing")
     args = parser.parse_args()
@@ -103,7 +103,7 @@ def _consider(entry, args):
 
     if entry["transcoded"].exists():
         local = _size(entry["transcoded"])
-        notify.say(f"  verifying {notify.human_bytes(local)} against the NAS "
+        notify.say(f"  verifying {notify.human_bytes(local)} against the library "
                    "(reads both copies, takes a few minutes)...")
         ok, detail = _reverify(entry)
         if not ok:
@@ -111,10 +111,10 @@ def _consider(entry, args):
             notify.say("  Nothing offered for deletion. Re-ship before "
                        "cleaning up.")
             return 0
-        notify.say("  verified -- every file present on the NAS with "
+        notify.say("  verified -- every file present in the library with "
                    "matching content")
     elif entry["source"].exists():
-        notify.say("  ! the transcoded copy is gone, so the copy on the NAS "
+        notify.say("  ! the transcoded copy is gone, so the copy in the library "
                    "cannot be checked")
         notify.say("  Source files not offered. Re-transcode and re-ship to "
                    "clean up properly.")

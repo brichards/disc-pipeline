@@ -50,7 +50,7 @@ def root(tmp_path, monkeypatch):
 def tv_library(tmp_path_factory, monkeypatch):
     """Point the pipeline at an empty TV library."""
     library = tmp_path_factory.mktemp("library")
-    monkeypatch.setattr(config, "NAS_TV", library)
+    monkeypatch.setattr(config, "TV", library)
     return library
 
 

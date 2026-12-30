@@ -28,11 +28,11 @@ def setting(tmp_path):
 
 @pytest.mark.parametrize("line, expected", [
     ("", "/Volumes/Media/TV Shows"),
-    ("DISC_PIPELINE_TV=Shows on TV", "/Volumes/Media/Shows on TV"),
-    ('DISC_PIPELINE_TV="TV"', "/Volumes/Media/TV"),
+    ("DISC_PIPELINE_TV=/Volumes/Big Disk/TV", "/Volumes/Big Disk/TV"),
+    ('DISC_PIPELINE_TV="/Volumes/TV"', "/Volumes/TV"),
 ])
 def test_a_setting_comes_from_the_config_file(setting, line, expected):
-    assert setting("NAS_TV", f"# The library\n\n{line}\n") == expected
+    assert setting("TV", f"# The library\n\n{line}\n") == expected
 
 
 def test_the_environment_overrides_the_config_file(setting):

@@ -35,9 +35,8 @@ OPTIONAL = ("claude",)
 
 QUESTIONS = {
     "DISC_PIPELINE_ROOT": "Work folder for ripped discs",
-    "DISC_PIPELINE_NAS": "Media library",
-    "DISC_PIPELINE_MOVIES": "Folder for movies in the library",
-    "DISC_PIPELINE_TV": "Folder for TV shows in the library",
+    "DISC_PIPELINE_MOVIES": "Folder for finished movies",
+    "DISC_PIPELINE_TV": "Folder for finished TV shows",
     "DISC_PIPELINE_TITLES": f"Titles to rip ({', '.join(config.TITLE_CHOICES)})",
 }
 
@@ -125,10 +124,12 @@ def _settings():
         default = config.SETTINGS[name]
         if name == "DISC_PIPELINE_ROOT":
             default = _default_root()
+        if name == "DISC_PIPELINE_TV":
+            default = _default_tv(settings["DISC_PIPELINE_MOVIES"])
         value = input(f"  {question} [{default}]: ").strip() or default
         while name == "DISC_PIPELINE_TITLES" and value not in config.TITLE_CHOICES:
             value = input(f"  {question} [{default}]: ").strip() or default
-        if name in ("DISC_PIPELINE_ROOT", "DISC_PIPELINE_NAS"):
+        if name != "DISC_PIPELINE_TITLES":
             value = _short(Path(value).expanduser().absolute())
         settings[name] = value
 
@@ -151,6 +152,14 @@ def _default_root():
             or here == Path.home() or BIN.parent in (here, *here.parents)):
         return config.SETTINGS["DISC_PIPELINE_ROOT"]
     return _short(here)
+
+
+def _default_tv(movies):
+    """If the two library folders are side by side, keep them side by side."""
+    tv = Path(config.SETTINGS["DISC_PIPELINE_TV"])
+    if tv.parent == Path(config.SETTINGS["DISC_PIPELINE_MOVIES"]).parent:
+        return str(Path(movies).parent / tv.name)
+    return str(tv)
 
 
 def _short(path):

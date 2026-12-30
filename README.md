@@ -107,15 +107,14 @@ The settings are in `~/.config/disc-pipeline/config.env`, one `NAME=value` on ea
 
 ```
 DISC_PIPELINE_ROOT=~/Movies/Rips
-DISC_PIPELINE_TV=TV Shows
+DISC_PIPELINE_TV=/Volumes/Media/TV Shows
 ```
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `DISC_PIPELINE_ROOT` | `~/Movies/Rips` | The work folder of the pipeline, for ripped discs. |
-| `DISC_PIPELINE_NAS` | `/Volumes/Media` | Your media library. |
-| `DISC_PIPELINE_MOVIES` | `Movies` | The folder for movies in the library. |
-| `DISC_PIPELINE_TV` | `TV Shows` | The folder for TV shows in the library. |
+| `DISC_PIPELINE_MOVIES` | `/Volumes/Media/Movies` | The library folder for finished movies. |
+| `DISC_PIPELINE_TV` | `/Volumes/Media/TV Shows` | The library folder for finished TV shows. |
 | `DISC_PIPELINE_TITLES` | `all` | The [titles to rip](docs/disc-rip.md#title-choices) from each disc: `all`, `feature`, or `extras`. |
 
 A new command or session uses the new value. A session that is already open keeps the old one. An environment variable with the same name overrides the file.

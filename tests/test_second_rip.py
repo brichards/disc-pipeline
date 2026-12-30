@@ -105,7 +105,7 @@ def test_a_list_of_titles_counts_as_complete(drive):
 
 
 def test_a_disc_still_in_the_queue_is_not_ripped_again(drive):
-    """Both rips in one folder transcode the feature again, and collide on the NAS."""
+    """Both rips in one folder transcode the feature again, and collide in the library."""
     drive.insert("feature")
 
     drive.insert("extras")

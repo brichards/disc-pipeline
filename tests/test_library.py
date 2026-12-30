@@ -21,6 +21,6 @@ def test_a_show_matches_only_its_own_folder(tv_library, folders, show, expected)
 
 
 def test_a_library_that_is_not_mounted_has_no_shows(monkeypatch, tmp_path):
-    monkeypatch.setattr(config, "NAS_TV", tmp_path / "absent")
+    monkeypatch.setattr(config, "TV", tmp_path / "absent")
 
     assert library.shows() == []

@@ -15,9 +15,8 @@ FILE = Path("~/.config/disc-pipeline/config.env").expanduser()
 
 DEFAULTS = {
     "DISC_PIPELINE_ROOT": "~/Movies/Rips",
-    "DISC_PIPELINE_NAS": "/Volumes/Media",
-    "DISC_PIPELINE_MOVIES": "Movies",
-    "DISC_PIPELINE_TV": "TV Shows",
+    "DISC_PIPELINE_MOVIES": "/Volumes/Media/Movies",
+    "DISC_PIPELINE_TV": "/Volumes/Media/TV Shows",
     "DISC_PIPELINE_TITLES": "all",
 }
 
@@ -46,9 +45,8 @@ ROOT = Path(SETTINGS["DISC_PIPELINE_ROOT"]).expanduser()
 LEDGER = ROOT / "ledger.jsonl"
 OVERRIDES = ROOT / "overrides.json"
 
-NAS_ROOT = Path(SETTINGS["DISC_PIPELINE_NAS"]).expanduser()
-NAS_MOVIES = NAS_ROOT / SETTINGS["DISC_PIPELINE_MOVIES"]
-NAS_TV = NAS_ROOT / SETTINGS["DISC_PIPELINE_TV"]
+MOVIES = Path(SETTINGS["DISC_PIPELINE_MOVIES"]).expanduser()
+TV = Path(SETTINGS["DISC_PIPELINE_TV"]).expanduser()
 
 MAKEMKVCON = Path("/Applications/MakeMKV.app/Contents/MacOS/makemkvcon")
 
