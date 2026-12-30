@@ -43,9 +43,6 @@ PLIST_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>{path}</string>
-    <key>DISC_PIPELINE_ROOT</key><string>{root}</string>
-    <key>DISC_PIPELINE_NAS</key><string>{nas}</string>
-    <key>DISC_PIPELINE_TITLES</key><string>{titles}</string>
   </dict>
 </dict>
 </plist>
@@ -127,9 +124,6 @@ def _install():
             # launchd does not give a job the PATH of your shell. The stages need
             # ffmpeg, rsync and the claude CLI on the PATH.
             path=os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
-            root=config.ROOT,
-            nas=config.NAS_ROOT,
-            titles=config.TITLES,
         ),
         encoding="utf-8",
     )

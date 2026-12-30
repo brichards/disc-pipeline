@@ -1,4 +1,4 @@
-"""Copy finished media to the NAS, and verify the copy.
+"""Copy finished media to the library, and verify the copy.
 
 disc-ship copies and verifies. disc-cleanup verifies the copy again before it
 offers a delete.
@@ -28,6 +28,9 @@ VERIFY_ARGS = ["--recursive", "--times", "--checksum", "--dry-run",
                "--itemize-changes"]
 
 
+VOLUMES = Path("/Volumes")
+
+
 class NotMounted(RuntimeError):
     pass
 
@@ -46,16 +49,17 @@ def volume_root(path):
 def ensure_mounted(destination):
     """When a share is not mounted, its path has nothing, or a folder on the boot disk.
 
-    Both look writable, but neither is the NAS. os.path.ismount tells them apart.
+    Both look writable, but neither is the library. os.path.ismount tells them apart.
+    A library outside /Volumes is on the drive of the Mac, and needs no share.
     """
-    destination = Path(destination)
+    destination = Path(destination).resolve()
     root = volume_root(destination)
-    if root is None or root == Path("/"):
+    if VOLUMES in destination.parents and root in (None, Path("/")):
         raise NotMounted(
             f"{destination} is not on a mounted volume -- is the share connected?"
         )
     if not destination.parent.exists():
-        raise NotMounted(f"{destination.parent} does not exist on {root}")
+        raise NotMounted(f"{destination.parent} does not exist")
     return root
 
 
@@ -98,7 +102,7 @@ def transfer(source, destination, on_line=None):
 def verify(source, destination):
     """rsync with --checksum and --dry-run lists the files that it must still send.
 
-    No output means that each byte is already on the NAS.
+    No output means that each byte is already in the library.
     """
     source, destination = Path(source), Path(destination)
     args = ([f"{source}/", f"{destination}/"] if source.is_dir()

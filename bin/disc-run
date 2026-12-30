@@ -7,7 +7,7 @@ the stages. Stages do not call each other: each stage records the new state of
 its disc, and disc-run starts the next one.
 
 With --watch, disc-run keeps the Mac awake and repeats the pass until nothing
-runs or starts for the grace period. A disc held for space, the NAS or the
+runs or starts for the grace period. A disc held for space, the library or the
 agent is retried every 10 minutes, and keeps the session open. A disc with
 failed titles is ripped again when you insert it again.
 """

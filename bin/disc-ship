@@ -75,21 +75,21 @@ def main():
         _hold(slug, str(exc), retryable=True)
         notify.alert("Ship blocked", f"{name}: {exc}")
         notify.fail(str(exc))
-    notify.say(f"  vol   {root} (mounted)")
+    notify.say(f"  vol   {root}")
 
-    promotion = [] if library == config.NAS_TV else _promotion(source, destination)
+    promotion = [] if library == config.TV else _promotion(source, destination)
     for bare in promotion:
         if (source / bare.name).exists() and not args.force:
-            reason = (f"{bare.name} is both on the NAS and in this shipment "
+            reason = (f"{bare.name} is both in the library and in this shipment "
                       "-- promoting would collide")
             _hold(slug, reason)
             notify.alert("Ship blocked", f"{name}: {reason}")
-            notify.fail(reason + " -- use --force to replace the copy on the NAS")
+            notify.fail(reason + " -- use --force to replace the copy in the library")
         notify.say(f"  note  promoting existing {bare.name} into a movie folder")
 
     pairs = ship.plan_transfer(source, destination)
     clashes = [d for _, d in pairs if d.exists()]
-    if library == config.NAS_TV:
+    if library == config.TV:
         clashes += _other_copies(destination, pairs)
     if clashes and not args.force:
         reason = f"{len(clashes)} file(s) already at the destination"
@@ -170,7 +170,7 @@ def _source(work_dir):
 
 def _library(plan):
     tv = plan.get("media_type") == planlib.TV
-    return config.NAS_TV if tv else config.NAS_MOVIES
+    return config.TV if tv else config.MOVIES
 
 
 def _other_copies(folder, pairs):

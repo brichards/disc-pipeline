@@ -25,7 +25,7 @@ The watcher and your `PATH` run the commands directly from your clone, so a chan
 - To try a command, open a new terminal window, and set a different home folder, queue, and media library. The locks are in the home folder:
 
 ```
-export HOME=/tmp/disc-test DISC_PIPELINE_ROOT=/tmp/disc-test/Rips DISC_PIPELINE_NAS=/tmp/disc-test/Media
+export HOME=/tmp/disc-test DISC_PIPELINE_ROOT=/tmp/disc-test/Rips DISC_PIPELINE_MOVIES=/tmp/disc-test/Movies DISC_PIPELINE_TV=/tmp/disc-test/TV
 bin/disc-status
 ```
 

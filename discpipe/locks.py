@@ -1,6 +1,6 @@
 """Locks that give a shared resource to one process at a time.
 
-The resources are the drive, the CPU, the NAS link, the agent and the drainer
+The resources are the drive, the CPU, the library link, the agent and the drainer
 session. The lock files are in ~/.disc-pipeline/locks, the same for each queue.
 A stage that cannot get its lock exits, and the drainer tries again later.
 

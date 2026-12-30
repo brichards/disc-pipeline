@@ -8,7 +8,7 @@ from . import config
 def shows():
     """Give the show folders, or nothing if the library is not available."""
     try:
-        return sorted(p.name for p in config.NAS_TV.iterdir()
+        return sorted(p.name for p in config.TV.iterdir()
                       if p.is_dir() and not p.name.startswith("."))
     except OSError:
         return []
