@@ -8,6 +8,7 @@ asking makes it count.
 import pytest
 
 from discpipe import locks, manifest
+from discpipe.verify import Check
 
 SLUG = "men-in-black-f1bb84"
 SHORT = "output runs 0:04:32, expected 0:04:36"
@@ -41,7 +42,7 @@ def held(script, root, monkeypatch):
 
         def decode(path):
             decoded.append(path.name)
-            return (False, ["[vc1] damaged"]) if path.name in bad else (True, [])
+            return Check(["[vc1] damaged"], [5], True) if path.name in bad else Check([], [], True)
         monkeypatch.setattr(stage.verify, "decode", decode)
 
     def run(*argv):

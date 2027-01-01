@@ -172,6 +172,16 @@ def record_rip(data):
         ledger_append({**entry, "ripped": "all"})
 
 
+# The errors that disc-verify gives a title. ffmpeg decodes a damaged title to
+# its end, but not an unreadable title.
+DAMAGED = "does not decode cleanly"
+UNREADABLE = "cannot be decoded to its end"
+
+
+def damaged_titles(data):
+    return [t for t in data.get("titles", []) if t.get("rip", {}).get("error") == DAMAGED]
+
+
 def has_failed_titles(data):
     return any(t.get("rip", {}).get("status") == "failed" for t in data.get("titles", []))
 

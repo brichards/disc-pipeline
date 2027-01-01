@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from discpipe import config, disc, locks, manifest, menu, notify, plan as planlib
+from discpipe import config, disc, locks, manifest, menu, notify, plan as planlib, verify
 
 BIN = Path(__file__).resolve().parent
 
@@ -168,11 +168,17 @@ def _notes(path, data):
                 notes.append("Named automatically, not reviewed")
         except SystemExit:
             pass
+    return notes + _damage(data)
+
+
+def _damage(data):
+    if manifest.damaged_titles(data):
+        return ["Clean the disc and insert it again"]
     rip = data.get("rip", {})
-    if rip.get("suspect"):
-        notes.append("Read errors, but the files are not damaged" if rip.get("verified")
-                     else "Read errors, not checked for damage yet")
-    return notes
+    if not rip.get("suspect"):
+        return []
+    return ["Read errors, but the files are not damaged" if rip.get("verified")
+            else "Read errors, not checked for damage yet"]
 
 
 def _progress(path, data, state):
