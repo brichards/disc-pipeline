@@ -38,7 +38,7 @@ Notes:
 
 ## Failed titles
 
-A title fails when MakeMKV cannot rip it, when its duration is wrong, or when `disc-verify` cannot decode it. The disc is held and ejected. Clean the disc and insert it again:
+A title fails when MakeMKV cannot rip it, when its duration is wrong, or when `disc-verify` cannot decode it. The disc is held and ejected. To keep a damaged title as it is, see [disc-verify](disc-verify.md). To rip it again, clean the disc and insert it:
 
 | Disc in the drive | Result |
 | --- | --- |

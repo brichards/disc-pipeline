@@ -5,25 +5,27 @@ disc-verify runs after disc-rip and before disc-identify, so that no agent run
 is spent on a damaged rip. It exits at once when no title needs a check.
 
 If a title does not decode, the disc is held and ejected. If each title
-decodes, the rip is marked verified and the disc is ejected. With --force,
-disc-verify also accepts a title that failed only its duration check, if it
-decodes clean.
+decodes, the rip is marked verified and the disc is ejected.
+
+With --force, disc-verify accepts a damaged title as it is. It also accepts a
+title that failed only its duration check, if the title decodes clean.
 """
 
 import argparse
+import contextlib
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from discpipe import disc, drainer, locks, manifest, notify, plan as planlib, probe, verify
+from discpipe import disc, drainer, locks, manifest, notify, plan as planlib, verify
 
 
 EXAMPLES = """Examples:
   disc-verify sample-movie-f49b43          # check the titles with read errors
   disc-verify sample-movie-f49b43 --all    # check each title
-  disc-verify sample-movie-f49b43 --force  # accept a title that failed only its duration check
+  disc-verify sample-movie-f49b43 --force  # accept the damage, or a wrong duration
 """
 
 
@@ -43,8 +45,8 @@ def main():
     parser.add_argument("--no-eject", action="store_true",
                         help="leave the disc in the drive even once it verifies")
     parser.add_argument("--force", action="store_true",
-                        help="decode titles whose rip failed only its duration "
-                             "check, and accept those that decode clean")
+                        help="accept damaged titles as they are, and titles that "
+                             "failed only their duration check but decode clean")
     args = parser.parse_args()
 
     work_dir = planlib.resolve_target(args.target)
@@ -58,18 +60,26 @@ def main():
     if args.force:
         titles = _overridable(data, media_dir)
         if not titles:
-            notify.say(f"{name}: no title failed only its duration check.")
+            notify.say(f"{name}: --force has no title to accept.")
             return 0
+        decodes = any(title["rip"]["error"] != manifest.DAMAGED for title, _ in titles)
+        lock = (locks.hold(locks.CPU, blocking=args.wait) if decodes
+                else contextlib.nullcontext())
         try:
-            with locks.hold(locks.CPU, blocking=args.wait):
-                return _accept(data, name, titles)
+            with lock:
+                return _accept(data, name, titles, media_dir)
         except locks.Busy as exc:
             notify.say(f"{exc} -- try again when it is free.")
             return 1
 
-    titles = _to_check(data, media_dir, args)
+    titles = _to_check(data, media_dir, args.all, args.redo)
     if not titles:
-        if data.get("rip", {}).get("suspect"):
+        rip = data.get("rip", {})
+        if rip.get("suspect"):
+            if data["state"] == manifest.RIPPED and not rip.get("verified"):
+                _complete(data)
+                if not args.no_eject:
+                    _eject_if_still_ours(data)
             notify.say(f"{name}: already verified.")
         return 0
 
@@ -81,15 +91,15 @@ def main():
         return 0
 
 
-def _to_check(data, media_dir, args):
+def _to_check(data, media_dir, every=False, again=False):
     out = []
     for title in data.get("titles", []):
         rip = title.get("rip", {})
         if rip.get("status") != "done":
             continue
-        if not args.all and not rip.get("warnings"):
+        if not every and not rip.get("warnings"):
             continue
-        if not args.redo and title.get("verify", {}).get("status"):
+        if not again and title.get("verify", {}).get("status"):
             continue
         path = media_dir / title.get("output_name", "")
         if path.exists():
@@ -99,49 +109,40 @@ def _to_check(data, media_dir, args):
 
 def _verify(data, slug, name, titles, args):
     notify.say(f"\n{name}: decode-checking {len(titles)} title(s)")
-    failures = 0
+    failed = []
 
     for number, (title, path) in enumerate(titles, 1):
         locks.report(locks.CPU, slug, f"Checking title {number} of {len(titles)} for damage")
-        info = probe.ffprobe(path)
-        offsets = verify.read_error_offsets(title.get("rip", {}).get("warnings"))
-        if offsets and info:
-            stamps = verify.approximate_times(offsets, info["size_bytes"],
-                                              info["seconds"])
-            window = f"{verify.hms(min(stamps))}-{verify.hms(max(stamps))}"
-            notify.say(f"  title {title['index']}  {path.name}")
-            notify.say(f"    {len(offsets)} unreadable region(s), roughly {window}")
-        else:
-            notify.say(f"  title {title['index']}  {path.name}")
+        notify.say(f"  title {title['index']}  {path.name}")
 
-        ok, errors, elapsed = _decode(title, path)
-        if not ok:
-            title["rip"].update(status="failed", error="does not decode cleanly")
+        check, elapsed = _decode(title, path)
+        if not check.clean:
+            title["rip"].update(status="failed", error=(
+                manifest.DAMAGED if check.finished else manifest.UNREADABLE))
         manifest.save(data)
 
-        if ok:
+        if check.clean:
             notify.say(f"    decodes clean ({elapsed // 60}m{elapsed % 60:02d}s)")
         else:
-            failures += 1
-            notify.say(f"    {len(errors)} decode error(s) in {elapsed // 60}m"
+            failed.append(title)
+            notify.say(f"    {len(check.errors)} decode error(s) in {elapsed // 60}m"
                        f"{elapsed % 60:02d}s:")
-            for line in errors[:5]:
+            for line in check.errors[:5]:
                 notify.say(f"      {line}")
 
-    if failures:
-        reason = f"{failures} title(s) will not decode cleanly"
+    if failed:
+        reason = f"Damaged: {'; '.join(verify.describe(t) for t in failed)}"
         manifest.hold(data, reason, retryable=False, stage="rip")
         notify.alert("Rip verification failed", f"{name}: {reason}")
         notify.say("\nClean the disc and insert it again. Only the damaged "
                    "titles are ripped again.")
+        if manifest.damaged_titles(data):
+            notify.say(f"To keep the damage: disc-verify {slug} --force")
         if not args.no_eject:
             _eject_if_still_ours(data)
         return 1
 
-    data["rip"]["verified"] = True
-    manifest.save(data)
-    manifest.record_rip(data)
-    drainer.start()
+    _complete(data)
     notify.say(f"\n{name}: verified -- every checked title decodes cleanly.")
 
     if not args.no_eject:
@@ -149,18 +150,26 @@ def _verify(data, slug, name, titles, args):
     return 0
 
 
+def _complete(data):
+    data["rip"]["verified"] = True
+    manifest.save(data)
+    manifest.record_rip(data)
+    drainer.start()
+
+
 def _decode(title, path):
     started = time.time()
-    ok, errors = verify.decode(path)
+    check = verify.decode(path)
     elapsed = int(time.time() - started)
     title["verify"] = {
-        "status": "clean" if ok else "errors",
-        "errors": errors[:20],
-        "error_count": len(errors),
+        "status": "clean" if check.clean else "errors",
+        "errors": check.errors[:20],
+        "error_count": len(check.errors),
+        "places": verify.places(check.times),
         "seconds": elapsed,
         "at": manifest.now(),
     }
-    return ok, errors, elapsed
+    return check, elapsed
 
 
 def _overridable(data, media_dir):
@@ -172,29 +181,33 @@ def _overridable(data, media_dir):
     for title in data.get("titles", []):
         rip = title.get("rip", {})
         path = media_dir / title.get("output_name", "")
-        if (rip.get("status") == "failed"
-                and str(rip.get("error", "")).startswith("output runs")
-                and path.exists()):
+        error = str(rip.get("error", ""))
+        if (rip.get("status") == "failed" and path.exists()
+                and (error == manifest.DAMAGED or error.startswith("output runs"))):
             out.append((title, path))
     return out
 
 
-def _accept(data, name, titles):
-    notify.say(f"\n{name}: decode-checking {len(titles)} title(s) that failed "
-               "their duration check")
+def _accept(data, name, titles, media_dir):
+    notify.say(f"\n{name}")
     for number, (title, path) in enumerate(titles, 1):
+        rip = title["rip"]
+        if rip["error"] == manifest.DAMAGED:
+            _override(rip)
+            manifest.save(data)
+            notify.say(f"  damage accepted: {verify.describe(title)}")
+            continue
+
         locks.report(locks.CPU, data["slug"],
                      f"Checking title {number} of {len(titles)} for damage")
-        rip = title["rip"]
         notify.say(f"  title {title['index']}  {path.name}  ({rip['error']})")
-        ok, errors, elapsed = _decode(title, path)
-        if ok:
-            rip["accepted"] = {"at": manifest.now(), "overrode": rip.pop("error")}
-            rip["status"] = "done"
+        check, elapsed = _decode(title, path)
+        if check.clean:
+            _override(rip)
             notify.say(f"    decodes clean ({elapsed // 60}m{elapsed % 60:02d}s) "
                        "-- accepted")
         else:
-            notify.say(f"    {len(errors)} decode error(s) -- still failed")
+            notify.say(f"    {len(check.errors)} decode error(s) -- still failed")
         manifest.save(data)
 
     if any(t.get("rip", {}).get("status") == "failed" for t in data["titles"]):
@@ -203,12 +216,18 @@ def _accept(data, name, titles):
 
     data["rip"]["suspect"] = any(t.get("rip", {}).get("warnings")
                                  for t in data["titles"])
-    if not data["rip"]["suspect"]:
+    if not _to_check(data, media_dir):
+        data["rip"]["verified"] = True
         manifest.record_rip(data)
     manifest.advance(data, manifest.RIPPED)
     drainer.start()
     notify.say(f"\n{name}: every title accepted -- ripped.")
     return 0
+
+
+def _override(rip):
+    rip["accepted"] = {"at": manifest.now(), "overrode": rip.pop("error")}
+    rip["status"] = "done"
 
 
 def _eject_if_still_ours(data):

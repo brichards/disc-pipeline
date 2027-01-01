@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from discpipe import config, disc, makemkv, manifest
+from discpipe.verify import Check
 
 SLUG = "the-matrix-abc123"
 OTHER_COPY = "the-matrix-ffffff"
@@ -52,9 +53,9 @@ def drive(script, root, monkeypatch):
     monkeypatch.setattr(config, "check_environment", lambda: None)
     monkeypatch.setattr(drive.rip, "_duration_matches", lambda path, seconds, kind: True)
     monkeypatch.setattr(drive.rip.notify, "alert", lambda title, message: None)
-    monkeypatch.setattr(drive.verify.probe, "ffprobe", lambda path: None)
     monkeypatch.setattr(drive.verify.verify, "decode", lambda path: (
-        (True, []) if path.read_bytes() == b"good" else (False, ["damaged"])))
+        Check([], [], True) if path.read_bytes() == b"good"
+        else Check(["damaged"], [6046], path.read_bytes() == b"bad")))
 
     def command(stage, *argv):
         monkeypatch.setattr("sys.argv", [stage.__name__, *argv])
@@ -167,10 +168,77 @@ def test_damage_found_after_the_disc_is_in_the_ledger(drive):
 
 
 def test_read_errors_with_no_damage_put_the_disc_in_the_ledger(drive, monkeypatch):
-    monkeypatch.setattr(drive.verify.verify, "decode", lambda path: (True, []))
+    monkeypatch.setattr(drive.verify.verify, "decode", lambda path: Check([], [], True))
     drive.command(drive.rip, SLUG)
     assert manifest.ledger_find(drive.fingerprint) is None
 
     assert drive.command(drive.verify, SLUG) == 0
 
     assert manifest.ledger_find(drive.fingerprint)["ripped"] == "all"
+
+
+def test_accepted_damage_goes_on_to_the_next_stage(damaged, script):
+    assert damaged.command(damaged.verify, SLUG, "--force") == 0
+
+    data = manifest.load(SLUG)
+    assert damaged.run._next_action(data)[0] == "disc-identify"
+    assert manifest.ledger_find(data["fingerprint"])["ripped"] == "all"
+    row, = script("disc-status")._rows()
+    assert row["details"][-1] == "Damage accepted: title 0, around 1:40:46"
+
+
+def test_a_file_that_cannot_be_decoded_to_its_end_is_not_accepted(drive, script):
+    drive.command(drive.rip, SLUG)
+    (config.ROOT / SLUG / "raw" / TITLES[0].output_name).write_bytes(b"cut")
+    drive.command(drive.verify, SLUG)
+
+    drive.command(drive.verify, SLUG, "--force")
+
+    assert manifest.load(SLUG)["state"] == manifest.HELD
+
+
+def test_damage_shows_where_it_is_and_what_to_do(damaged, script):
+    row, = script("disc-status")._rows()
+
+    assert row["details"] == [
+        "Held: Damaged: title 0, around 1:40:46",
+        "Clean the disc and insert it again",
+        f"To keep the damage: disc-verify {SLUG} --force",
+    ]
+
+
+def test_a_new_rip_does_not_check_the_good_titles_again(drive, monkeypatch):
+    """Title 0 has read errors but no damage, and title 1 is damaged."""
+    checked = []
+
+    def decode(path):
+        checked.append(path.name)
+        good = path.name == TITLES[0].output_name
+        return Check([], [], True) if good else Check(["damaged"], [5], True)
+    monkeypatch.setattr(drive.verify.verify, "decode", decode)
+    drive.command(drive.rip, SLUG)
+    assert drive.command(drive.verify, SLUG, "--all") == 1
+    drive.insert()
+    drive.command(drive.rip, SLUG)
+    checked.clear()
+
+    drive.command(drive.verify, SLUG)
+
+    assert checked == []
+    assert drive.run._next_action(manifest.load(SLUG))[0] == "disc-identify"
+
+
+def test_accepted_damage_stays_accepted_after_a_new_rip_of_another_title(damaged):
+    damaged.command(damaged.verify, SLUG, "--force")
+    data = manifest.load(SLUG)
+    data["titles"][1]["rip"] = {"status": "failed", "exit_code": 1}
+    manifest.hold(data, "1 title(s) failed: 1", stage="rip")
+    damaged.insert()
+
+    damaged.command(damaged.rip, SLUG)
+    damaged.command(damaged.verify, SLUG)
+
+    assert damaged.ripped == [1]
+    data = manifest.load(SLUG)
+    assert damaged.run._next_action(data)[0] == "disc-identify"
+    assert manifest.accepted_damage(data)
