@@ -272,6 +272,7 @@ def _run(args, discs):
             on_percent=lambda n, step=step: locks.report(locks.DRIVE, slug, step, n),
         )
         ok = code == 0 and output.exists()
+        record.pop("verify", None)
         mismatch = ok and not _duration_matches(output, title.seconds, kind)
         if mismatch:
             ok = False
@@ -373,13 +374,12 @@ def _describe(title):
 
 
 def _merge_titles(previous, candidates):
-    kept = {_title_key(r): r.get("rip") for r in previous if r.get("rip")}
+    kept = {_title_key(r): {k: r[k] for k in ("rip", "verify") if k in r}
+            for r in previous if r.get("rip")}
     records = []
     for title in candidates:
         record = _title_record(title)
-        key = _title_key(title)
-        if key in kept:
-            record["rip"] = kept[key]
+        record.update(kept.get(_title_key(title), {}))
         records.append(record)
     return records
 

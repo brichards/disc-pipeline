@@ -184,3 +184,24 @@ def test_damage_shows_where_it_is_and_what_to_do(damaged, script):
         "Held: Damaged: title 0, around 1:40:46",
         "Clean the disc and insert it again",
     ]
+
+
+def test_a_new_rip_does_not_check_the_good_titles_again(drive, monkeypatch):
+    """Title 0 has read errors but no damage, and title 1 is damaged."""
+    checked = []
+
+    def decode(path):
+        checked.append(path.name)
+        good = path.name == TITLES[0].output_name
+        return Check([], [], True) if good else Check(["damaged"], [5], True)
+    monkeypatch.setattr(drive.verify.verify, "decode", decode)
+    drive.command(drive.rip, SLUG)
+    assert drive.command(drive.verify, SLUG, "--all") == 1
+    drive.insert()
+    drive.command(drive.rip, SLUG)
+    checked.clear()
+
+    drive.command(drive.verify, SLUG)
+
+    assert checked == []
+    assert drive.run._next_action(manifest.load(SLUG))[0] == "disc-identify"

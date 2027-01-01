@@ -62,14 +62,19 @@ def main():
             return 0
         try:
             with locks.hold(locks.CPU, blocking=args.wait):
-                return _accept(data, name, titles)
+                return _accept(data, name, titles, media_dir)
         except locks.Busy as exc:
             notify.say(f"{exc} -- try again when it is free.")
             return 1
 
     titles = _to_check(data, media_dir, args.all, args.redo)
     if not titles:
-        if data.get("rip", {}).get("suspect"):
+        rip = data.get("rip", {})
+        if rip.get("suspect"):
+            if data["state"] == manifest.RIPPED and not rip.get("verified"):
+                _complete(data)
+                if not args.no_eject:
+                    _eject_if_still_ours(data)
             notify.say(f"{name}: already verified.")
         return 0
 
@@ -176,7 +181,7 @@ def _overridable(data, media_dir):
     return out
 
 
-def _accept(data, name, titles):
+def _accept(data, name, titles, media_dir):
     notify.say(f"\n{name}: decode-checking {len(titles)} title(s) that failed "
                "their duration check")
     for number, (title, path) in enumerate(titles, 1):
@@ -200,7 +205,8 @@ def _accept(data, name, titles):
 
     data["rip"]["suspect"] = any(t.get("rip", {}).get("warnings")
                                  for t in data["titles"])
-    if not data["rip"]["suspect"]:
+    if not _to_check(data, media_dir):
+        data["rip"]["verified"] = True
         manifest.record_rip(data)
     manifest.advance(data, manifest.RIPPED)
     drainer.start()
