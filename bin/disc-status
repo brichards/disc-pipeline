@@ -168,12 +168,16 @@ def _notes(path, data):
                 notes.append("Named automatically, not reviewed")
         except SystemExit:
             pass
-    return notes + _damage(data)
+    return notes + _damage(path.name, data)
 
 
-def _damage(data):
+def _damage(name, data):
     if manifest.damaged_titles(data):
-        return ["Clean the disc and insert it again"]
+        return ["Clean the disc and insert it again",
+                f"To keep the damage: disc-verify {name} --force"]
+    accepted = manifest.accepted_damage(data)
+    if accepted:
+        return [f"Damage accepted: {'; '.join(verify.describe(t) for t in accepted)}"]
     rip = data.get("rip", {})
     if not rip.get("suspect"):
         return []

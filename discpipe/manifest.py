@@ -182,6 +182,11 @@ def damaged_titles(data):
     return [t for t in data.get("titles", []) if t.get("rip", {}).get("error") == DAMAGED]
 
 
+def accepted_damage(data):
+    return [t for t in data.get("titles", [])
+            if t.get("rip", {}).get("accepted", {}).get("overrode") == DAMAGED]
+
+
 def has_failed_titles(data):
     return any(t.get("rip", {}).get("status") == "failed" for t in data.get("titles", []))
 

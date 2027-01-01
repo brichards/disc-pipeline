@@ -177,12 +177,33 @@ def test_read_errors_with_no_damage_put_the_disc_in_the_ledger(drive, monkeypatc
     assert manifest.ledger_find(drive.fingerprint)["ripped"] == "all"
 
 
+def test_accepted_damage_goes_on_to_the_next_stage(damaged, script):
+    assert damaged.command(damaged.verify, SLUG, "--force") == 0
+
+    data = manifest.load(SLUG)
+    assert damaged.run._next_action(data)[0] == "disc-identify"
+    assert manifest.ledger_find(data["fingerprint"])["ripped"] == "all"
+    row, = script("disc-status")._rows()
+    assert row["details"][-1] == "Damage accepted: title 0, around 1:40:46"
+
+
+def test_a_file_that_cannot_be_decoded_to_its_end_is_not_accepted(drive, script):
+    drive.command(drive.rip, SLUG)
+    (config.ROOT / SLUG / "raw" / TITLES[0].output_name).write_bytes(b"cut")
+    drive.command(drive.verify, SLUG)
+
+    drive.command(drive.verify, SLUG, "--force")
+
+    assert manifest.load(SLUG)["state"] == manifest.HELD
+
+
 def test_damage_shows_where_it_is_and_what_to_do(damaged, script):
     row, = script("disc-status")._rows()
 
     assert row["details"] == [
         "Held: Damaged: title 0, around 1:40:46",
         "Clean the disc and insert it again",
+        f"To keep the damage: disc-verify {SLUG} --force",
     ]
 
 
@@ -205,3 +226,19 @@ def test_a_new_rip_does_not_check_the_good_titles_again(drive, monkeypatch):
 
     assert checked == []
     assert drive.run._next_action(manifest.load(SLUG))[0] == "disc-identify"
+
+
+def test_accepted_damage_stays_accepted_after_a_new_rip_of_another_title(damaged):
+    damaged.command(damaged.verify, SLUG, "--force")
+    data = manifest.load(SLUG)
+    data["titles"][1]["rip"] = {"status": "failed", "exit_code": 1}
+    manifest.hold(data, "1 title(s) failed: 1", stage="rip")
+    damaged.insert()
+
+    damaged.command(damaged.rip, SLUG)
+    damaged.command(damaged.verify, SLUG)
+
+    assert damaged.ripped == [1]
+    data = manifest.load(SLUG)
+    assert damaged.run._next_action(data)[0] == "disc-identify"
+    assert manifest.accepted_damage(data)
