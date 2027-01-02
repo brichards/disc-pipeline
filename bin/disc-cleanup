@@ -3,8 +3,8 @@
 
 disc-cleanup is the only command that deletes a rip, a transcode or a disc
 folder, and it asks before each delete. For each disc, it offers the
-transcoded output, then the source rip, then the disc folder. It never offers
-a source above 1080p.
+transcoded output, then the source rip, then the disc folder. It keeps
+each source file above 1080p, and offers the others.
 
 disc-run does not start disc-cleanup. A problem in a transcode can show only
 when you watch the result, and you want the source then.
@@ -173,25 +173,18 @@ def _offer_source(entry, args):
     path = entry["source"]
     if not path.exists():
         return 0
-    size = _size(path)
     heights = _source_heights(path)
-    unread = [name for name, height in heights.items() if not height]
+    kept = [one for one, height in heights.items()
+            if not height or height > MASTER_HEIGHT]
+    offered = [one for one in heights if one not in kept] if kept else [path]
+    size = sum(_size(one) for one in offered)
 
     notify.say(f"\n  Source files        {notify.human_bytes(size)}")
     notify.say(f"    {path}")
-
-    tallest = max((height for height in heights.values() if height), default=0)
-    if tallest > MASTER_HEIGHT:
-        notify.say(f"    {tallest}p source -- kept automatically. Not offered.")
-        entry["manifest"]["keep_source"] = "always"
-        manifest.save(entry["manifest"])
-        return 0
-    if unread:
-        notify.say(f"    ! cannot read the resolution of {', '.join(unread)}")
-        notify.say("    Source files not offered.")
-        return 0
-    if entry["manifest"].get("keep_source") == "always":
-        notify.say("    keep_source is 'always' for this disc. Not offered.")
+    for one in kept:
+        reason = f"{heights[one]}p" if heights[one] else "cannot read its resolution"
+        notify.say(f"    Kept: {one.name}, {notify.human_bytes(_size(one))} ({reason})")
+    if not offered:
         return 0
 
     if entry.get("auto_applied"):
@@ -204,7 +197,10 @@ def _offer_source(entry, args):
     if args.dry_run:
         notify.say("    would offer for deletion")
         return size
-    return _delete(path, size) if _ask("  Delete source files?") else 0
+    question = "  Delete the other source files?" if kept else "  Delete source files?"
+    if not _ask(question):
+        return 0
+    return sum(_delete(one, _size(one)) for one in offered)
 
 
 def _offer_remainder(entry, args):
@@ -242,7 +238,7 @@ def _offer_remainder(entry, args):
 
 
 def _source_heights(path):
-    return {one.name: (probe.ffprobe(one) or {}).get("height")
+    return {one: (probe.ffprobe(one) or {}).get("height")
             for one in sorted(path.glob("*.mkv"))}
 
 
@@ -282,6 +278,8 @@ def _refuse(path):
 
 
 def _pipeline_made(resolved):
+    if resolved.is_file():
+        resolved = resolved.parent
     if (resolved / "manifest.json").exists():
         return True
     parent = resolved.parent
@@ -303,7 +301,7 @@ def _delete(path, size):
     except OSError as exc:
         notify.say(f"    ! could not delete: {exc}")
         return 0
-    notify.say(f"    deleted, {notify.human_bytes(size)} reclaimed")
+    notify.say(f"    deleted {path.name}, {notify.human_bytes(size)} reclaimed")
     return size
 
 

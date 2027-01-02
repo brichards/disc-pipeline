@@ -108,7 +108,7 @@ def test_a_folder_that_will_not_delete_goes_back_to_shipped(root, script,
 
 @pytest.fixture
 def offer(root, script, monkeypatch):
-    """Offer a source rip of four 1080p extras and a film, and answer yes."""
+    """Offer a source rip of 1080p extras and a film, and answer yes."""
     def run(film):
         cleanup = script("disc-cleanup")
         folder = make_disc(root)
@@ -126,13 +126,9 @@ def offer(root, script, monkeypatch):
     return run
 
 
-def test_keeps_a_4k_film_that_sorts_after_the_extras(offer):
-    assert offer({"height": 2160}).exists()
-
-
-@pytest.mark.parametrize("film", [None, {"height": None}])
-def test_keeps_a_source_it_cannot_read(offer, film):
-    assert offer(film).exists()
+@pytest.mark.parametrize("film", [{"height": 2160}, {"height": None}, None])
+def test_keeps_only_the_files_that_are_or_can_be_4k(offer, film):
+    assert [one.name for one in offer(film).iterdir()] == ["Movie (2001).mkv"]
 
 
 def test_deletes_a_1080p_source(offer):

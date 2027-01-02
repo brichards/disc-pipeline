@@ -42,7 +42,6 @@ def new(slug, fingerprint, label, disc_type):
         "updated": now(),
         "titles": [],
         "rip": {"exit_code": None, "warnings": [], "ripped_at": None},
-        "keep_source": "ask",
     }
 
 
