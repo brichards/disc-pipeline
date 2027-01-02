@@ -42,7 +42,7 @@ def test_the_command_is_quiet_and_ends_at_the_output(monkeypatch, tmp_path):
 
     probe._ffmpeg(["-i", "movie.mkv", "-frames:v", "1"], out)
 
-    assert seen["argv"][:4] == ["ffmpeg", "-v", "error", "-y"]
+    assert seen["argv"][:5] == ["ffmpeg", "-nostdin", "-v", "error", "-y"]
     assert seen["argv"][-1] == str(out)
 
 

@@ -166,3 +166,20 @@ def test_a_disc_already_unmounted_is_ejected_by_drutil(drive, tmp_path):
 
     assert disc.eject(tmp_path / "GONE") == (True, "")
     assert "diskutil eject" not in fake.calls
+
+
+def test_the_content_hash_is_the_one_that_thediscdb_publishes(tmp_path):
+    """The sizes and the hash are from the record of a real DVD."""
+    folder = tmp_path / "VIDEO_TS"
+    folder.mkdir()
+    for name, size in {
+        "VTS_01_7.VOB": 435132416, "VTS_01_6.VOB": 1073485824, "VTS_01_5.VOB": 1073719296,
+        "VTS_01_4.VOB": 1073610752, "VTS_01_3.VOB": 1073647616, "VTS_01_2.VOB": 1073717248,
+        "VTS_01_1.VOB": 1073491968, "VTS_01_0.VOB": 874547200, "VTS_01_0.IFO": 118784,
+        "VTS_01_0.BUP": 118784, "VIDEO_TS.VOB": 18563072, "VIDEO_TS.IFO": 16384,
+        "VIDEO_TS.BUP": 16384,
+    }.items():
+        with open(folder / name, "wb") as file:
+            file.truncate(size)
+
+    assert disc.content_hash(tmp_path, disc.DVD) == "5785CB90EC4FB7A8D3B56C99CFC70F55"

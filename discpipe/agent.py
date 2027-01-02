@@ -195,7 +195,28 @@ different from TheTVDB. A different show with a similar name is not a match.
 """
 
 
-def build_prompt(name, media_dir, inventory_file, frames_dir, scratch_dir, shows=()):
+def _known_disc(known):
+    if not known or not known["names"]:
+        return ""
+    names = "\n".join(f"- {file}: {_known_name(item)}"
+                      for file, item in known["names"].items())
+    return f"""
+TheDiscDb, a community database, has this exact disc. It is {known["title"]}
+({known["year"]}), release "{known["release"]}", with these names:
+
+{names}
+
+The names are candidates. Confirm each one, as with any other source.
+"""
+
+
+def _known_name(item):
+    number = f" {item['season']}x{item['episode']}" if item["episode"] else ""
+    return f"{item['title']} ({item['type']}{number})"
+
+
+def build_prompt(name, media_dir, inventory_file, frames_dir, scratch_dir, shows=(),
+                 known=None):
     return f"""Identify every file in this rip.
 
 Rip directory: {media_dir}
@@ -214,7 +235,7 @@ The folder is named "{name}", which is a strong hint at the film or show but not
 proof. Confirm it, and set `media_type`. Then look up what this specific disc release actually ships so you
 can match extras by name and runtime.
 
-{NAMING_RULES}{_known_shows(shows)}
+{NAMING_RULES}{_known_shows(shows)}{_known_disc(known)}
 Rules that matter here:
 
 - Do not rename anything. Produce a proposal. A separate reviewed step applies it.

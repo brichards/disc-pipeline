@@ -1,15 +1,19 @@
 """Ask a person to name each title of a disc, and make a plan from the answers.
 
 The answers go to manual.json after each one, so a person can quit and
-continue later.
+continue later. TheDiscDb suggests the names.
 """
 
+import collections
 import json
 import re
 
-from . import agent, evidence, jsonfile, library, notify, plan as planlib
+from . import agent, discdb, evidence, jsonfile, library, notify, plan as planlib
 
 DEFAULT_TYPE = "featurette"
+
+_TYPES = {"DeletedScene": "deleted", "Trailer": "trailer", "Interview": "interview",
+          "Scene": "scene", "Short": "short", "Other": "other"}
 
 _EPISODE = re.compile(r"(?:s(\d+)e)?(\d+)(?:-e?(\d+))?")
 
@@ -18,8 +22,11 @@ class Quit(Exception):
     pass
 
 
-def ask(work_dir, inventory):
-    """Give a plan, or None if the person quits before the end."""
+def ask(work_dir, inventory, known=None):
+    """Give a plan, or None if the person quits before the end.
+
+    known has what TheDiscDb has for the disc.
+    """
     path = work_dir / "manual.json"
     draft = _load(path)
     files = {info["file"] for info in inventory}
@@ -27,12 +34,12 @@ def ask(work_dir, inventory):
     try:
         while True:
             if not draft["film"]:
-                draft["film"] = _ask_film()
+                draft["film"] = _ask_known(known) or _ask_film()
                 _drop_other_type(draft)
                 jsonfile.write(path, draft)
             for number, info in enumerate(inventory, 1):
                 if info["file"] not in draft["titles"]:
-                    _ask_title(draft, work_dir, info, number, len(inventory))
+                    _ask_title(draft, work_dir, info, number, len(inventory), known)
                     jsonfile.write(path, draft)
             choice = _confirm(draft, inventory)
             if choice == "y":
@@ -40,7 +47,8 @@ def ask(work_dir, inventory):
             if choice == "t":
                 draft["film"] = None
             else:
-                _ask_title(draft, work_dir, inventory[choice - 1], choice, len(inventory))
+                _ask_title(draft, work_dir, inventory[choice - 1], choice, len(inventory),
+                           known)
                 jsonfile.write(path, draft)
     except Quit:
         return None
@@ -67,6 +75,21 @@ def _input(question):
         raise Quit from None
 
 
+def _ask_known(known):
+    if not known:
+        return None
+    release = f", {known['release']}" if known["release"] else ""
+    notify.say(f"\nTheDiscDb has this disc: {known['title']} ({known['year']}){release}")
+    if _input("Use it? y/n (Enter for yes): ").lower() not in ("", "y"):
+        return None
+    if not known["tv"]:
+        return {"title": known["title"], "year": known["year"], "edition": _ask_edition()}
+    seasons = collections.Counter(
+        int(item["season"]) for item in known["names"].values()
+        if (item["season"] or "").isdecimal())
+    return _show(known["title"], seasons.most_common(1)[0][0] if seasons else None)
+
+
 def _ask_film():
     notify.say("")
     kind = None
@@ -77,38 +100,85 @@ def _ask_film():
     title = ""
     while not title:
         title = _input("Film title: ")
+    film = _choose(title, discdb.search(title))
+    if film:
+        return {**film, "edition": _ask_edition()}
     year = ""
     while not re.fullmatch(r"\d{4}", year):
         year = _input("Year: ")
-    return {"title": title, "year": year,
-            "edition": _input("Edition (Enter for the theatrical version): ")}
+    return {"title": title, "year": year, "edition": _ask_edition()}
+
+
+def _choose(title, films):
+    if not films:
+        return None
+    for number, film in enumerate(films, 1):
+        notify.say(f"  {number}  {film['title']} ({film['year']})")
+    while True:
+        choice = _input(f"A number to use that film (Enter to keep {title}): ")
+        if not choice:
+            return None
+        if choice.isdecimal() and 1 <= int(choice) <= len(films):
+            return films[int(choice) - 1]
+
+
+def _ask_edition():
+    return _input("Edition (Enter for the theatrical version): ")
 
 
 def _ask_show():
     title = ""
     while not title:
         title = _input("Show name: ")
+    return _show(title)
+
+
+def _show(title, season=None):
     folder = library.folder_for(planlib.safe_name(title))
     if folder != title:
         notify.say(f"  Using the name {folder}")
         title = folder
-    season = ""
-    while not season.isdecimal():
-        season = _input("Season (0 for specials): ")
-    return {"media_type": planlib.TV, "title": title, "season": int(season)}
+    while season is None:
+        answer = _input("Season (0 for specials): ")
+        season = int(answer) if answer.isdecimal() else None
+    return {"media_type": planlib.TV, "title": title, "season": season}
 
 
 def _is_tv(draft):
     return draft["film"].get("media_type") == planlib.TV
 
 
-def _ask_title(draft, work_dir, info, number, total):
+def _suggestion(draft, item):
+    """Give the answer that accepts a name of TheDiscDb, or None."""
+    if not item:
+        return None
+    if item["type"] == discdb.FEATURE:
+        return None if _is_tv(draft) else {"action": planlib.FEATURE}
+    if item["type"] == discdb.EPISODE:
+        number = _EPISODE.fullmatch(f"s{item['season']}e{item['episode']}")
+        return _episode(number) if number and _is_tv(draft) else None
+    return {"action": planlib.EXTRA, "name": item["title"],
+            "type": _TYPES.get(item["type"], DEFAULT_TYPE)}
+
+
+def _episode(match):
+    season, episode, last = match.groups()
+    return {"action": planlib.EPISODE, "episode": int(episode),
+            "season": int(season) if season else None,
+            "last": int(last) if last else None}
+
+
+def _ask_title(draft, work_dir, info, number, total, known=None):
     others = {_name(draft, answer) for file, answer in draft["titles"].items()
               if file != info["file"]} - {""}
     notify.say(f"\n[{number}/{total}] {info['file']}   {info['duration']}   "
                f"{info['width']}x{info['height']}   {info['audio_tracks']} audio, "
                f"{info['subtitle_tracks']} subtitle tracks")
+    item = known["names"].get(info["file"]) if known else None
+    suggestion = _suggestion(draft, item)
     while True:
+        if suggestion:
+            notify.say(f"  Enter for {_name(draft, suggestion)}")
         first = ("4 or 4-5 or s02e04 episode" if _is_tv(draft) else "m movie")
         notify.say(f"  {first}   e extra   r reject   f show frames   q quit")
         key = _input("  > ").lower()
@@ -117,23 +187,22 @@ def _ask_title(draft, work_dir, info, number, total):
         if key == "f":
             evidence.open_sheets(work_dir, info["file"])
             continue
-        if key == "r":
+        if not key and suggestion:
+            answer = dict(suggestion)
+        elif key == "r":
             answer = {"action": planlib.REJECT}
         elif _is_tv(draft) and _EPISODE.fullmatch(key):
-            season, episode, last = _EPISODE.fullmatch(key).groups()
-            if last and int(last) <= int(episode):
+            answer = _episode(_EPISODE.fullmatch(key))
+            if answer["last"] and answer["last"] <= answer["episode"]:
                 continue
-            answer = {"action": planlib.EPISODE, "episode": int(episode),
-                      "season": int(season) if season else None,
-                      "last": int(last) if last else None}
         elif key == "m" and not _is_tv(draft):
             answer = {"action": planlib.FEATURE}
-            if _name(draft, answer) in others:
-                answer["edition"] = _input("  Another file has that name. Edition: ")
         elif key == "e":
-            answer = _ask_extra()
+            answer = _ask_extra(item["title"] if item else "")
         else:
             continue
+        if answer["action"] == planlib.FEATURE and _name(draft, answer) in others:
+            answer["edition"] = _input("  Another file has that name. Edition: ")
         name = _name(draft, answer)
         if name in others:
             notify.say(f"  Another file has the name {name}")
@@ -145,8 +214,9 @@ def _ask_title(draft, work_dir, info, number, total):
         return
 
 
-def _ask_extra():
-    name = _input("  Name: ")
+def _ask_extra(suggested):
+    hint = f" (Enter for {suggested})" if suggested else ""
+    name = _input(f"  Name{hint}: ") or suggested
     kind = None
     while name and kind not in agent.EXTRA_TYPES:
         if kind is not None:

@@ -16,7 +16,7 @@ A disc moves through the stages below. Each stage does one job, records its prog
 | [`disc-run`](docs/disc-run.md) | Starts the next stage for each disc that is ready. With `--watch`, it continues until no disc can move forward. |
 | [`disc-rip`](docs/disc-rip.md) | Rips each title over the minimum length, then ejects the disc. |
 | [`disc-verify`](docs/disc-verify.md) | Decodes each title with read errors, to find damage. |
-| [`disc-identify`](docs/disc-identify.md) | Makes contact sheets and metadata for each file, then asks an LLM for a plan to rename or reject each file. |
+| [`disc-identify`](docs/disc-identify.md) | Makes contact sheets and metadata for each file, then asks an LLM for a plan to rename or reject each file. Names from [TheDiscDb](https://thediscdb.com) help if it has the disc. |
 | [`disc-apply`](docs/disc-apply.md) | Renames or rejects each file as the plan says. If a file is uncertain, the disc waits for your review. |
 | [`disc-transcode`](docs/disc-transcode.md) | Encodes the kept files. |
 | [`disc-ship`](docs/disc-ship.md) | Copies the finished files to your media library, and compares checksums to validate successful transfer. |
