@@ -1,6 +1,9 @@
 """disc-cleanup is the only code here that deletes anything."""
 
 import json
+from argparse import Namespace
+
+import pytest
 
 from discpipe import manifest
 
@@ -101,3 +104,36 @@ def test_a_folder_that_will_not_delete_goes_back_to_shipped(root, script,
 
     assert freed == 0
     assert manifest.load(folder.name)["state"] == manifest.SHIPPED
+
+
+@pytest.fixture
+def offer(root, script, monkeypatch):
+    """Offer a source rip of four 1080p extras and a film, and answer yes."""
+    def run(film):
+        cleanup = script("disc-cleanup")
+        folder = make_disc(root)
+        raw = folder / "raw"
+        raw.mkdir()
+        probes = {f"Extra {n}-featurette.mkv": {"height": 1080} for n in range(4)}
+        probes["Movie (2001).mkv"] = film
+        for name in probes:
+            (raw / name).write_bytes(b"x")
+        monkeypatch.setattr(cleanup.probe, "ffprobe", lambda path: probes[path.name])
+        monkeypatch.setattr(cleanup, "_ask", lambda question: True)
+        entry = {"source": raw, "manifest": manifest.load(folder.name)}
+        cleanup._offer_source(entry, Namespace(dry_run=False))
+        return raw
+    return run
+
+
+def test_keeps_a_4k_film_that_sorts_after_the_extras(offer):
+    assert offer({"height": 2160}).exists()
+
+
+@pytest.mark.parametrize("film", [None, {"height": None}])
+def test_keeps_a_source_it_cannot_read(offer, film):
+    assert offer(film).exists()
+
+
+def test_deletes_a_1080p_source(offer):
+    assert not offer({"height": 1080}).exists()

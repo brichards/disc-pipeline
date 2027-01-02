@@ -174,15 +174,21 @@ def _offer_source(entry, args):
     if not path.exists():
         return 0
     size = _size(path)
-    height = _source_height(path)
+    heights = _source_heights(path)
+    unread = [name for name, height in heights.items() if not height]
 
     notify.say(f"\n  Source files        {notify.human_bytes(size)}")
     notify.say(f"    {path}")
 
-    if height > MASTER_HEIGHT:
-        notify.say(f"    {height}p source -- kept automatically. Not offered.")
+    tallest = max((height for height in heights.values() if height), default=0)
+    if tallest > MASTER_HEIGHT:
+        notify.say(f"    {tallest}p source -- kept automatically. Not offered.")
         entry["manifest"]["keep_source"] = "always"
         manifest.save(entry["manifest"])
+        return 0
+    if unread:
+        notify.say(f"    ! cannot read the resolution of {', '.join(unread)}")
+        notify.say("    Source files not offered.")
         return 0
     if entry["manifest"].get("keep_source") == "always":
         notify.say("    keep_source is 'always' for this disc. Not offered.")
@@ -235,14 +241,9 @@ def _offer_remainder(entry, args):
     return freed
 
 
-def _source_height(path):
-    tallest = 0
-    files = sorted(path.glob("*.mkv")) if path.is_dir() else []
-    for one in files[:4]:
-        info = probe.ffprobe(one)
-        if info and info.get("height"):
-            tallest = max(tallest, info["height"])
-    return tallest
+def _source_heights(path):
+    return {one.name: (probe.ffprobe(one) or {}).get("height")
+            for one in sorted(path.glob("*.mkv"))}
 
 
 def _size(path):
