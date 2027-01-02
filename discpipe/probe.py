@@ -98,7 +98,7 @@ def combed(path, seconds):
 
 def _ffmpeg(args, out):
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", *args, str(out)],
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", *args, str(out)],
         capture_output=True,
         check=False,
     )
