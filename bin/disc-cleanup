@@ -113,7 +113,7 @@ def _consider(entry, args):
             return 0
         notify.say("  verified -- every file present in the library with "
                    "matching content")
-    elif entry["source"].exists():
+    elif _has_videos(entry["source"]):
         notify.say("  ! the transcoded copy is gone, so the copy in the library "
                    "cannot be checked")
         notify.say("  Source files not offered. Re-transcode and re-ship to "
@@ -171,7 +171,7 @@ def _offer_transcoded(entry, args):
 
 def _offer_source(entry, args):
     path = entry["source"]
-    if not path.exists():
+    if not _has_videos(path):
         return 0
     heights = _source_heights(path)
     kept = [one for one, height in heights.items()
@@ -205,7 +205,7 @@ def _offer_source(entry, args):
 
 def _offer_remainder(entry, args):
     root = entry["root"]
-    if entry["source"].exists() or entry["transcoded"].exists():
+    if _has_videos(entry["source"]) or entry["transcoded"].exists():
         return 0
     if not root.exists():
         return 0
@@ -235,6 +235,10 @@ def _offer_remainder(entry, args):
         manifest.advance(entry["manifest"], manifest.SHIPPED)
         notify.say("    left as shipped, so it will be offered again")
     return freed
+
+
+def _has_videos(path):
+    return any(path.glob("*.mkv"))
 
 
 def _source_heights(path):

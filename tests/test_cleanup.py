@@ -133,3 +133,23 @@ def test_keeps_only_the_files_that_are_or_can_be_4k(offer, film):
 
 def test_deletes_a_1080p_source(offer):
     assert not offer({"height": 1080}).exists()
+
+
+@pytest.mark.parametrize("left, deleted", [([], True), (["Movie (2001).mkv"], False)])
+def test_deletes_the_disc_folder_once_no_source_file_is_left(root, script, monkeypatch,
+                                                            left, deleted):
+    cleanup = script("disc-cleanup")
+    folder = make_disc(root)
+    (folder / "raw").mkdir()
+    for name in left:
+        (folder / "raw" / name).write_bytes(b"x")
+    entry = {
+        "name": folder.name, "slug": folder.name, "root": folder,
+        "source": folder / "raw", "transcoded": folder / "transcoded",
+        "destination": root / "nas", "manifest": manifest.load(folder.name),
+    }
+    monkeypatch.setattr(cleanup, "_ask", lambda question: True)
+
+    cleanup._consider(entry, Namespace(dry_run=False, verify_only=False))
+
+    assert folder.exists() is not deleted
