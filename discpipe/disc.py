@@ -3,6 +3,7 @@
 import hashlib
 import re
 import shutil
+import struct
 import subprocess
 import time
 import unicodedata
@@ -89,6 +90,15 @@ def fingerprint(mount, kind):
         digest.update(entry.encode("utf-8"))
         digest.update(b"\n")
     return digest.hexdigest()
+
+
+def content_hash(mount, kind):
+    """Give the hash that TheDiscDb uses to identify a disc."""
+    pattern = "BDMV/STREAM/*.m2ts" if kind == BLURAY else "VIDEO_TS/*"
+    digest = hashlib.md5()
+    for path in sorted(mount.glob(pattern)):
+        digest.update(struct.pack("<q", path.stat().st_size))
+    return digest.hexdigest().upper()
 
 
 def slugify(label, fingerprint_hex):

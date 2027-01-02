@@ -258,3 +258,12 @@ def test_a_later_hold_for_a_different_reason_still_gets_a_scan(rip):
     run(rip)
 
     assert rip.scans == 2
+
+
+def test_the_manifest_has_the_hash_for_a_database_lookup(rip, monkeypatch):
+    """Only a disc in the drive has the file sizes that the hash needs."""
+    monkeypatch.setattr(rip.disc, "content_hash", lambda mount, kind: "6AD8")
+
+    run(rip)
+
+    assert manifest.load("vantage-point-fp-van")["content_hash"] == "6AD8"

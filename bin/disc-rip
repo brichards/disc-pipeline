@@ -143,6 +143,7 @@ def _run(args, discs):
     except (OSError, ValueError):
         data = manifest.new(slug, fingerprint, label, kind)
         manifest.save(data)
+    data["content_hash"] = disc.content_hash(mount, kind)
 
     min_length = config.MIN_TITLE_LENGTH
     logs = manifest.subdir(slug, "logs")
