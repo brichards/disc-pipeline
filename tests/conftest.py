@@ -15,7 +15,7 @@ sys.path.insert(0, str(PROJECT))
 HOME = tempfile.TemporaryDirectory()
 os.environ["HOME"] = HOME.name
 
-from discpipe import config, drainer, locks  # noqa: E402
+from discpipe import config, discdb, drainer, locks  # noqa: E402
 
 
 @pytest.fixture
@@ -52,6 +52,19 @@ def tv_library(tmp_path_factory, monkeypatch):
     library = tmp_path_factory.mktemp("library")
     monkeypatch.setattr(config, "TV", library)
     return library
+
+
+@pytest.fixture(autouse=True)
+def database(monkeypatch):
+    """Answer for TheDiscDb, by path. With no answer, the service is not available."""
+    answers = {}
+
+    def fetch(path, body=None):
+        if path not in answers:
+            raise OSError("no network in a test")
+        return answers[path]
+    monkeypatch.setattr(discdb, "_fetch", fetch)
+    return answers
 
 
 @pytest.fixture

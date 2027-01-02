@@ -5,10 +5,13 @@ disc-identify makes an ffprobe inventory and two contact sheets for each title.
 A headless agent gets them, looks up the release of the disc, and proposes an
 action, a name and a confidence for each title. disc-apply applies the plan.
 
+If TheDiscDb has the disc, its names go to the agent as evidence.
+
 If the agent is not available, the disc is held as retryable. If the plan
 cannot be used, the disc is held for review.
 
-With --manual, a person names each title, and no agent is necessary.
+With --manual, a person names each title, and no agent is necessary. TheDiscDb
+suggests the names.
 """
 
 import argparse
@@ -19,8 +22,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from discpipe import (agent, claude, drainer, evidence, library, locks, manifest, manual, notify,
-                      plan as planlib)
+from discpipe import (agent, claude, discdb, drainer, evidence, library, locks, manifest,
+                      manual, notify, plan as planlib)
 
 
 EXAMPLES = """Examples:
@@ -94,7 +97,7 @@ def _name_by_hand(args, files, name, slug, media_dir, work_dir):
     inventory = evidence.gather(files, work_dir, refresh=args.refresh_frames)
     if not inventory:
         notify.fail("no file can be read")
-    plan = manual.ask(work_dir, inventory)
+    plan = manual.ask(work_dir, inventory, discdb.find_disc(manifest.load(slug)))
     if plan is None:
         notify.say(f"Your answers are saved. To continue: disc-identify {slug} --manual")
         return 0
@@ -121,7 +124,7 @@ def _identify(args, files, name, slug, media_dir, work_dir):
     locks.report(locks.AGENT, slug, "Identifying the titles")
     prompt = agent.build_prompt(
         name, media_dir, evidence.inventory_path(work_dir), frames_dir, scratch_dir,
-        shows=library.shows(),
+        shows=library.shows(), known=discdb.find_disc(manifest.load(slug)),
     )
     plan, raw, failure = claude.run(
         prompt,

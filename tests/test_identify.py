@@ -51,6 +51,20 @@ def test_the_agent_gets_the_shows_of_the_library(identify, tv_library, monkeypat
     assert "- Daniel Tigers Neighborhood\n" in prompts[0]
 
 
+def test_the_agent_gets_the_names_of_the_database(identify, monkeypatch):
+    known = {"title": "The Matrix", "year": "1999", "tv": False, "release": "4K", "names": {
+        "a.mkv": {"type": "Extra", "title": "Bullet Time", "season": None, "episode": None}}}
+    monkeypatch.setattr(identify.discdb, "find_disc", lambda data: known)
+    prompts = []
+    run = identify.claude.run
+    monkeypatch.setattr(identify.claude, "run",
+                        lambda prompt, **kwargs: prompts.append(prompt) or run(prompt))
+
+    identify.main()
+
+    assert "- a.mkv: Bullet Time (Extra)" in prompts[0]
+
+
 def test_a_second_run_steps_aside(identify):
     with locks.hold(locks.AGENT):
         assert identify.main() == 0
