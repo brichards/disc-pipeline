@@ -1,6 +1,9 @@
 """disc-cleanup is the only code here that deletes anything."""
 
 import json
+from argparse import Namespace
+
+import pytest
 
 from discpipe import manifest
 
@@ -101,3 +104,52 @@ def test_a_folder_that_will_not_delete_goes_back_to_shipped(root, script,
 
     assert freed == 0
     assert manifest.load(folder.name)["state"] == manifest.SHIPPED
+
+
+@pytest.fixture
+def offer(root, script, monkeypatch):
+    """Offer a source rip of 1080p extras and a film, and answer yes."""
+    def run(film):
+        cleanup = script("disc-cleanup")
+        folder = make_disc(root)
+        raw = folder / "raw"
+        raw.mkdir()
+        probes = {f"Extra {n}-featurette.mkv": {"height": 1080} for n in range(4)}
+        probes["Movie (2001).mkv"] = film
+        for name in probes:
+            (raw / name).write_bytes(b"x")
+        monkeypatch.setattr(cleanup.probe, "ffprobe", lambda path: probes[path.name])
+        monkeypatch.setattr(cleanup, "_ask", lambda question: True)
+        entry = {"source": raw, "manifest": manifest.load(folder.name)}
+        cleanup._offer_source(entry, Namespace(dry_run=False))
+        return raw
+    return run
+
+
+@pytest.mark.parametrize("film", [{"height": 2160}, {"height": None}, None])
+def test_keeps_only_the_files_that_are_or_can_be_4k(offer, film):
+    assert [one.name for one in offer(film).iterdir()] == ["Movie (2001).mkv"]
+
+
+def test_deletes_a_1080p_source(offer):
+    assert not offer({"height": 1080}).exists()
+
+
+@pytest.mark.parametrize("left, deleted", [([], True), (["Movie (2001).mkv"], False)])
+def test_deletes_the_disc_folder_once_no_source_file_is_left(root, script, monkeypatch,
+                                                            left, deleted):
+    cleanup = script("disc-cleanup")
+    folder = make_disc(root)
+    (folder / "raw").mkdir()
+    for name in left:
+        (folder / "raw" / name).write_bytes(b"x")
+    entry = {
+        "name": folder.name, "slug": folder.name, "root": folder,
+        "source": folder / "raw", "transcoded": folder / "transcoded",
+        "destination": root / "nas", "manifest": manifest.load(folder.name),
+    }
+    monkeypatch.setattr(cleanup, "_ask", lambda question: True)
+
+    cleanup._consider(entry, Namespace(dry_run=False, verify_only=False))
+
+    assert folder.exists() is not deleted

@@ -77,7 +77,7 @@ The choice is the one recorded for the disc, or else `DISC_PIPELINE_TITLES`. To 
 disc-rip sample-movie-f49b43 --titles extras
 ```
 
-- The first rip must be out of the queue. If it is not, the disc is ejected. Finish the first rip with `disc-cleanup`, then insert the disc again. `disc-cleanup` does not offer a 4K source, so move that file out of `raw/` first.
+- The first rip must be out of the queue. If it is not, the disc is ejected. Finish the first rip with `disc-cleanup`, then insert the disc again. `disc-cleanup` does not offer a 4K file, so move that file out of `raw/` first.
 - The output of the second rip goes into the movie folder of the first rip in the media library.
 - A disc that was ripped before the ledger recorded this counts as `all`.
 
